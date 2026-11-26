@@ -1,0 +1,262 @@
+"""쿨메신저 할 일 앱 로컬 서버.
+
+- http://127.0.0.1:48291/  → 할일.html
+- GET  /api/messages       → 최근 받은 메시지 (쿨메신저 DB 복사본에서 읽음, 할 일 후보 표시)
+- GET  /api/tasks          → tasks.json (Claude가 1시간마다 갱신)
+- GET/POST /api/state      → state.json (체크 상태, 직접 추가한 항목, 숨긴 메시지)
+
+이 PC 안(127.0.0.1)에서만 열리고, 외부로 아무것도 보내지 않습니다.
+쿨메신저 원본 DB는 건드리지 않고 임시 폴더에 복사해서 읽기만 합니다.
+"""
+import json
+import os
+import re
+import shutil
+import sqlite3
+import sys
+import tempfile
+import threading
+from datetime import date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HOST, PORT = "127.0.0.1", 48291
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+MEMO_DIR = os.path.join(os.environ.get("LOCALAPPDATA", ""), "CoolMessenger", "Memo")
+
+
+def _find_db():
+    """쿨메신저 메시지 DB 찾기. config.json의 "db"가 있으면 그걸, 없으면 Memo 폴더의
+    *.udb 중 가장 최근에 바뀐 파일(= 지금 로그인한 계정)을 씀."""
+    try:
+        with open(os.path.join(APP_DIR, "config.json"), encoding="utf-8") as f:
+            p = json.load(f).get("db")
+        if p and os.path.exists(p):
+            return p
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        dbs = [os.path.join(MEMO_DIR, n) for n in os.listdir(MEMO_DIR) if n.lower().endswith(".udb")]
+    except OSError:
+        dbs = []
+    if not dbs:
+        return os.path.join(MEMO_DIR, "none.udb")
+
+    def mtime(p):
+        return max(os.path.getmtime(q) for q in (p, p + "-wal") if os.path.exists(q))
+    return max(dbs, key=mtime)
+
+
+DB_SRC = _find_db()
+DB_NAME = os.path.basename(DB_SRC)
+COPY_DIR = os.path.join(tempfile.gettempdir(), "coolmsg-todo")
+DAYS = 7  # 최근 며칠치 메시지를 보여줄지
+
+_lock = threading.Lock()
+_cache = {"sig": None, "msgs": []}
+
+TODO_WORDS = re.compile(r"까지|제출|부탁|요청|신청|회신|알려\s*주|협조|확인\s*바랍|작성|입력|참석|마감|기한")
+QUOTE_SPLIT = re.compile(r"\n?[^\n]*님이 보낸글 >>")
+DATE_PATS = [
+    re.compile(r"(?:(20\d\d)\s*[.년/-]\s*)?(\d{1,2})\s*[.월/-]\s*(\d{1,2})\s*[.일]?\s*(?:\(\s*[월화수목금토일]\s*\))?"),
+]
+
+
+def _sig():
+    sig = []
+    for suffix in ("", "-wal"):
+        p = DB_SRC + suffix
+        if os.path.exists(p):
+            st = os.stat(p)
+            sig.append((st.st_mtime_ns, st.st_size))
+    return tuple(sig)
+
+
+def _copy_db():
+    os.makedirs(COPY_DIR, exist_ok=True)
+    for suffix in ("", "-wal", "-shm"):
+        src, dst = DB_SRC + suffix, os.path.join(COPY_DIR, DB_NAME + suffix)
+        if os.path.exists(src):
+            shutil.copy2(src, dst)
+        elif os.path.exists(dst):
+            os.remove(dst)
+    return os.path.join(COPY_DIR, DB_NAME)
+
+
+def _parse_msg_date(s):
+    m = re.match(r"(\d{4})/(\d{2})/(\d{2}) (\d{2}):(\d{2})", s or "")
+    return datetime(*map(int, m.groups())) if m else None
+
+
+def _find_due(text, sent):
+    """'~까지' 근처 날짜를 마감일로 추정. 못 찾으면 None."""
+    if not sent:
+        return None
+    best = None
+    for m in re.finditer(r"까지|마감|기한", text):
+        window = text[max(0, m.start() - 40): m.start() + 5]
+        if re.search(r"오늘", window) and not re.search(r"\d+\s*[.월/]\s*\d+", window):
+            best = sent.date()
+            break
+        if "내일" in window and not re.search(r"\d+\s*[.월/]\s*\d+", window):
+            best = sent.date() + timedelta(days=1)
+            break
+        found = None
+        for pat in DATE_PATS:
+            for d in pat.finditer(window):
+                found = d
+        if found:
+            y, mo, da = found.groups()
+            try:
+                mo, da = int(mo), int(da)
+                year = int(y) if y else sent.year
+                if not y and mo < sent.month - 6:
+                    year += 1
+                best = date(year, mo, da)
+                break
+            except ValueError:
+                continue
+    return best.isoformat() if best else None
+
+
+def load_messages():
+    with _lock:
+        sig = _sig()
+        if sig and sig == _cache["sig"]:
+            return _cache["msgs"]
+        path = _copy_db()
+        con = sqlite3.connect(path)
+        try:
+            since = (datetime.now() - timedelta(days=DAYS)).strftime("%Y/%m/%d")
+            rows = con.execute(
+                "select MessageKey, ReceiveDate, Sender, Title, MessageText, FilePath, IsUnRead "
+                "from tbl_recv where ReceiveDate >= ? and (DeletedDate is null or DeletedDate = '') "
+                "order by MessageKey desc", (since,)).fetchall()
+        finally:
+            con.close()
+        msgs = []
+        for key, d, sender, title, text, fp, unread in rows:
+            text = (text or "").replace("\r\n", "\n").strip()
+            own = QUOTE_SPLIT.split(text, maxsplit=1)[0].strip()  # 인용된 이전 대화 제외
+            own = re.sub(r"\n{3,}", "\n\n", own)
+            sent = _parse_msg_date(d)
+            files = re.findall(r"\|([^|]+\.[A-Za-z0-9]{2,5})\|\d+\|", fp or "")
+            is_reply = "님이 보낸글 >>" in text
+            candidate = bool(TODO_WORDS.search(own)) and not (is_reply and len(own) < 40)
+            msgs.append({
+                "key": key,
+                "date": sent.isoformat(timespec="minutes") if sent else d,
+                "sender": re.sub(r"\([A-Za-z0-9_.@-]+\)$", "", sender or ""),
+                "title": (title or "").strip(),
+                "text": own[:1500],
+                "files": files,
+                "unread": bool(unread),
+                "reply": is_reply,
+                "candidate": candidate,
+                "due": _find_due(own, sent) if candidate else None,
+            })
+        _cache.update(sig=sig, msgs=msgs)
+        return msgs
+
+
+def load_one(key):
+    """메시지 한 건의 원문 전체 (인용된 이전 대화 포함)."""
+    load_messages()  # 복사본 최신화
+    with _lock:
+        con = sqlite3.connect(os.path.join(COPY_DIR, DB_NAME))
+        try:
+            r = con.execute(
+                "select MessageKey, ReceiveDate, Sender, Title, MessageText, FilePath, ReferenceList "
+                "from tbl_recv where MessageKey = ?", (key,)).fetchone()
+        finally:
+            con.close()
+    if not r:
+        return None
+    k, d, sender, title, text, fp, refs = r
+    sent = _parse_msg_date(d)
+    return {
+        "key": k,
+        "date": sent.isoformat(timespec="minutes") if sent else d,
+        "sender": re.sub(r"\([A-Za-z0-9_.@-]+\)$", "", sender or ""),
+        "title": (title or "").strip(),
+        "text": re.sub(r"\n{3,}", "\n\n", (text or "").replace("\r\n", "\n").strip()),
+        "files": re.findall(r"\|([^|]+\.[A-Za-z0-9]{2,5})\|\d+\|", fp or ""),
+        "receivers": int(m.group(1)) if (m := re.match(r"\|(\d+)\|", refs or "")) else 0,
+    }
+
+
+def _read_json(name, default):
+    p = os.path.join(APP_DIR, name)
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write_json(name, data):
+    p = os.path.join(APP_DIR, name)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, p)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send(self, code, body, ctype="application/json; charset=utf-8"):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _local_origin_ok(self):
+        origin = self.headers.get("Origin")
+        return origin in (None, f"http://{HOST}:{PORT}", f"http://localhost:{PORT}")
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        try:
+            if path in ("/", "/index.html"):
+                with open(os.path.join(APP_DIR, "할일.html"), "rb") as f:
+                    return self._send(200, f.read(), "text/html; charset=utf-8")
+            if path == "/api/messages":
+                return self._send(200, {"ok": True, "messages": load_messages(),
+                                        "checked": datetime.now().isoformat(timespec="seconds")})
+            if path == "/api/message":
+                m = re.search(r"key=(\d+)", self.path)
+                msg = load_one(int(m.group(1))) if m else None
+                return self._send(200 if msg else 404, {"ok": bool(msg), "message": msg})
+            if path == "/api/tasks":
+                return self._send(200, _read_json("tasks.json", {"tasks": []}))
+            if path == "/api/state":
+                return self._send(200, _read_json("state.json", {}))
+            return self._send(404, {"ok": False})
+        except Exception as e:  # DB 잠김 등
+            return self._send(500, {"ok": False, "error": str(e)})
+
+    def do_POST(self):
+        if self.path != "/api/state" or not self._local_origin_ok():
+            return self._send(403, {"ok": False})
+        n = int(self.headers.get("Content-Length", 0))
+        if n > 2_000_000:
+            return self._send(413, {"ok": False})
+        try:
+            data = json.loads(self.rfile.read(n).decode("utf-8"))
+            _write_json("state.json", data)
+            return self._send(200, {"ok": True})
+        except ValueError:
+            return self._send(400, {"ok": False})
+
+    def log_message(self, *a):
+        pass
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer.allow_reuse_address = False  # Windows에서 같은 포트에 두 번 뜨는 것 방지
+    try:
+        srv = ThreadingHTTPServer((HOST, PORT), Handler)
+    except OSError:
+        sys.exit(0)  # 이미 실행 중
+    srv.serve_forever()

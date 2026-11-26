@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>쿨메신저 할 일</title>
+<style>
+  /* ── 깔끔 + 가독성: 회색 바탕 위 흰 카드 ── */
+  :root {
+    --bg: #f8f5ee; --card: #fffdf9; --text: #1a1814; --sub: #4d4840; --muted: #7a7368; --line: #e9e3d6;
+    --accent: #1a1814; --accent-bg: #f2ede3; --red: #d92d20; --red-bg: #fee4e2; --orange: #b54708; --orange-bg: #fef0c7;
+    --green: #1a1814; --green-bg: #f2ede3; --gray-bg: #f2ede3; --shade: rgba(0,0,0,.32); --sheet: #ffffff;
+    --blue: #1d4ed8; --blue-bg: #e8efff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111113; --card: #1c1c1f; --text: #f2f2f4; --sub: #c4c5cb; --muted: #9a9ba3; --line: #2c2c31;
+      --accent: #f2f2f4; --accent-bg: #2a2a2f; --red: #ff7066; --red-bg: #3b1d1a; --orange: #fdb022; --orange-bg: #3a2c12;
+      --green: #f2f2f4; --green-bg: #2a2a2f; --gray-bg: #2a2a2f; --shade: rgba(0,0,0,.6); --sheet: #1c1c1f;
+      --blue: #8fb1ff; --blue-bg: #1e2a47;
+    }
+  }
+  html, body { height: 100%; }
+  body { font-family: Pretendard, "Pretendard Variable", "SUIT", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 14px; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
+  body.native header { cursor: grab; }
+  body.native header:active { cursor: grabbing; }
+  header input, header label, header button { cursor: pointer; }
+  header { -webkit-app-region: drag; padding: 16px 16px 12px !important; border-bottom: 1px solid var(--line) !important; background: var(--bg) !important; }
+  header input, header label, header button { -webkit-app-region: no-drag; }
+  h1 { font-size: 18px !important; font-weight: 800; letter-spacing: -0.03em; }
+  h1 small { margin-left: 8px; font-size: 13px !important; color: var(--sub) !important; font-weight: 600 !important; }
+  .bar { height: 4px !important; margin-top: 12px !important; background: var(--line) !important; }
+  .bar i { background: var(--text) !important; }
+  .tools { margin-top: 10px !important; font-size: 12.5px !important; color: var(--sub) !important; }
+  .status { margin-top: 3px !important; font-size: 11.5px !important; color: var(--muted) !important; }
+  main { padding: 0 12px 88px !important; }
+  h2 { font-size: 13px !important; font-weight: 800; color: var(--text) !important; margin: 18px 4px 8px !important; }
+  h2 .n { background: var(--text) !important; color: var(--bg) !important; }
+  .item { background: var(--card) !important; border: 1px solid var(--line) !important; border-radius: 12px !important;
+    margin: 0 0 8px !important; padding: 12px 14px !important; gap: 12px !important;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+  .item.msg, .item.msg.cand { border-left: 4px solid var(--blue) !important; }
+  .item.msg.cand { border-left-color: var(--orange) !important; }
+  .title { font-weight: 700; font-size: 14.5px; line-height: 1.4; color: var(--text); }
+  .detail, .snippet { font-size: 13px !important; margin-top: 4px !important; color: var(--sub) !important; line-height: 1.5; }
+  .item.done { background: transparent !important; box-shadow: none; border-style: dashed !important; }
+  .item.done .detail, .item.done .meta { display: none !important; }
+  .item.done .title { font-weight: 500; color: var(--muted); font-size: 13px; line-height: 1.3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item.done { padding: 5px 12px !important; margin-bottom: 4px !important; border-radius: 8px !important; align-items: center !important; }
+  .item.done input[type=checkbox] { width: 16px !important; height: 16px !important; margin-top: 0 !important; }
+  .item.done input[type=checkbox]:checked::after { width: 4px; height: 7px; }
+  /* 동그란 체크박스 */
+  .item input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 18px !important; height: 18px !important;
+    border: 1.5px solid #c9c9cf; border-radius: 50%; margin-top: 1px !important; display: grid; place-content: center;
+    transition: background .15s, border-color .15s; }
+  .item input[type=checkbox]:hover { border-color: var(--text); }
+  .item input[type=checkbox]:checked { background: var(--text); border-color: var(--text); }
+  .item input[type=checkbox]:checked::after { content: ""; width: 5px; height: 9px; border: solid var(--bg);
+    border-width: 0 2px 2px 0; transform: translate(0, -1px) rotate(45deg); }
+  .item.done { opacity: .7 !important; }
+  .item input[type=checkbox] { border-color: #a3a6ae !important; width: 20px !important; height: 20px !important; }
+  .meta { gap: 6px !important; margin-top: 9px !important; }
+  .tag { background: var(--accent-bg) !important; padding: 2px 8px !important; border-radius: 6px; color: var(--sub) !important;
+    font-size: 12px; font-weight: 500; border: 0 !important; }
+  .d-over, .d-today { background: var(--red-bg) !important; color: var(--red) !important; font-weight: 700 !important; }
+  .d-soon { background: var(--orange-bg) !important; color: var(--orange) !important; font-weight: 700 !important; }
+  .cand-tag { background: var(--orange-bg) !important; color: var(--orange) !important; font-weight: 600; }
+  .opt { background: transparent !important; box-shadow: inset 0 0 0 1px var(--line); }
+  .btn { border: 1px solid var(--line) !important; background: var(--card) !important; color: var(--text) !important;
+    padding: 2px 9px !important; border-radius: 6px; font-size: 12px !important; font-weight: 600; text-decoration: none; }
+  .btn:hover { background: var(--accent-bg) !important; }
+  .btn.primary { background: var(--text) !important; border-color: var(--text) !important; color: var(--bg) !important; }
+  .x { font-size: 13px !important; opacity: .5; }
+  .x:hover { opacity: 1; }
+  form { padding: 12px 18px 16px !important; border-top: 1px solid var(--line) !important; background: var(--bg) !important; }
+  form input { background: var(--card) !important; border: 1px solid var(--line) !important; border-radius: 8px !important; padding: 9px 11px !important; }
+  form input:focus { outline: 1.5px solid var(--text); }
+  form button { background: var(--text) !important; color: var(--bg) !important; border-radius: 8px !important; padding: 0 14px !important; font-weight: 600; }
+  .modal { padding: 20px !important; }
+  .sheet { background: var(--sheet) !important; border-radius: 14px !important; box-shadow: 0 20px 60px rgba(0,0,0,.18) !important; }
+  .sheet-head, .sheet-meta, .sheet-body, .files, .sheet-foot { padding-left: 20px !important; padding-right: 20px !important; }
+  .sheet-head { padding-top: 18px !important; border-bottom: 0 !important; }
+  .sheet-head h3 { font-size: 15px !important; }
+  .sheet-meta { padding-top: 0 !important; }
+  .sheet-body { line-height: 1.65; }
+  .sheet-foot .btn { font-size: 13px !important; }
+  .winbtns { display: none; gap: 2px; -webkit-app-region: no-drag; }
+  .winbtns button { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 4px; line-height: 1; }
+  .winbtns button:hover { color: var(--text); }
+  .winbtns button.on { color: var(--accent); }
+  body.native .winbtns { display: flex; }
+  /* 창 크기 조절 손잡이 (테두리 없는 창에서만) */
+  .grip { position: fixed; z-index: 50; display: none; -webkit-app-region: no-drag; }
+  body.native .grip { display: block; }
+  .grip.l { left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+  .grip.r { right: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+  .grip.b { left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
+  .grip.bl { left: 0; bottom: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+  .grip.br { right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+  .grip.br::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 7px; height: 7px;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); opacity: .5; border-radius: 0 0 2px 0; }
+  body.resizing, body.resizing * { user-select: none !important; }
+  /* 날짜 버튼 → 달력 */
+  #calBtn { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 3px 8px; border: 1px solid var(--line);
+    border-radius: 7px; background: var(--card); color: var(--sub); font: inherit; cursor: pointer; vertical-align: 2px; position: relative; }
+  #calBtn small { margin: 0 !important; font-size: 12.5px !important; font-weight: 700 !important; color: inherit !important; }
+  #calBtn:hover { border-color: var(--sub); color: var(--text); }
+  #calBtn.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+  #calBtn[data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; top: -6px; right: -7px; background: var(--blue);
+    color: #fff; font-size: 10px; font-weight: 700; border-radius: 99px; padding: 0 5px; line-height: 15px; }
+  .cal-head { display: flex; align-items: center; gap: 6px; margin: 16px 2px 10px; }
+  .cal-head strong { font-size: 15px; font-weight: 800; }
+  .cal-head .nav { border: 0; background: none; font-size: 20px; line-height: 1; color: var(--sub); cursor: pointer; padding: 0 6px; }
+  .cal-head .nav:hover { color: var(--text); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 8px; }
+  .wd { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 2px 0 6px; }
+  .sun, .sun .num { color: #c4463a !important; } .sat, .sat .num { color: #3a63c4 !important; }
+  .cd { border: 0; background: none; border-radius: 8px; padding: 5px 0 4px; min-height: 44px; cursor: pointer; font: inherit;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text); }
+  .cd.empty { cursor: default; }
+  .cd:not(.empty):hover { background: var(--accent-bg); }
+  .cd .num { font-size: 13px; font-weight: 600; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; }
+  .cd.today .num { background: var(--text); color: var(--bg) !important; }
+  .cd.sel { background: var(--accent-bg); box-shadow: inset 0 0 0 1.5px var(--text); }
+  .dots { display: flex; gap: 2px; align-items: center; min-height: 6px; }
+  .dots i, .cal-legend i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: var(--text); }
+  .dots b { font-size: 9px; color: var(--muted); font-weight: 700; }
+  i.red { background: var(--red) !important; } i.orange { background: var(--orange) !important; }
+  i.plain { background: var(--text) !important; } i.info { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--muted); }
+  i.done { background: var(--line) !important; }
+  .cal-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--muted); margin: 8px 4px 0; }
+  .cal-legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .cal-note { font-size: 12px; color: var(--muted); margin: 10px 4px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 14px 8px;
+    border-bottom: 1px solid var(--line); }
+  h1 { font-size: 16px; margin: 0; display: flex; justify-content: space-between; align-items: baseline; }
+  h1 small { font-size: 12px; color: var(--muted); font-weight: normal; }
+  .bar { margin-top: 8px; height: 6px; background: var(--gray-bg); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--green); width: 0; transition: width .3s; }
+  .tools { display: flex; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); align-items: center; }
+  .tools label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .status { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .status.err { color: var(--red); }
+  main { padding: 6px 10px 80px; }
+  h2 { font-size: 12px; color: var(--muted); margin: 14px 4px 6px; letter-spacing: .02em; display: flex; gap: 6px; align-items: center; }
+  h2 .n { background: var(--accent); color: #fff; border-radius: 99px; padding: 0 7px; font-size: 11px; }
+  .item { display: flex; gap: 10px; align-items: flex-start; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin-bottom: 6px; }
+  .item.msg { border-left: 3px solid var(--accent); }
+  .item.msg.cand { border-left-color: var(--orange); }
+  .item input[type=checkbox] { margin: 3px 0 0; width: 17px; height: 17px; accent-color: var(--green); flex: none; cursor: pointer; }
+  .body { flex: 1; min-width: 0; }
+  .title { font-weight: 600; word-break: keep-all; }
+  .detail { color: var(--muted); font-size: 12.5px; margin-top: 2px; word-break: keep-all; }
+  .snippet { color: var(--muted); font-size: 12.5px; margin-top: 2px; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: pre-line; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; font-size: 11.5px; align-items: center; }
+  .tag { padding: 1px 7px; border-radius: 99px; background: var(--gray-bg); color: var(--muted); }
+  .d-over, .d-today { background: var(--red-bg); color: var(--red); font-weight: 700; }
+  .d-soon { background: var(--orange-bg); color: var(--orange); font-weight: 600; }
+  .opt { background: transparent; border: 1px dashed var(--line); }
+  .cand-tag { background: var(--orange-bg); color: var(--orange); }
+  .btn { border: 1px solid var(--line); background: var(--card); color: var(--accent); border-radius: 99px;
+    padding: 1px 9px; font: inherit; font-size: 11.5px; cursor: pointer; }
+  .btn:hover { background: var(--accent-bg); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .item.done { opacity: .5; }
+  .item.done .title { text-decoration: line-through; }
+  .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0 2px; flex: none; }
+  form { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 6px; padding: 10px;
+    background: var(--bg); border-top: 1px solid var(--line); }
+  form input { min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--text); font: inherit; }
+  form input[type=text] { flex: 1; }
+  form button { padding: 7px 12px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+  .empty { color: var(--muted); text-align: center; padding: 14px; font-size: 13px; }
+  /* 메시지 보기 팝업 */
+  .modal { position: fixed; inset: 0; z-index: 10; background: var(--shade); display: none;
+    align-items: flex-start; justify-content: center; padding: 16px; }
+  .modal.open { display: flex; }
+  .sheet { background: var(--card); border-radius: 12px; width: 100%; max-width: 640px; max-height: calc(100vh - 32px);
+    display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  .sheet-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: flex-start; }
+  .sheet-head h3 { margin: 0; font-size: 15px; flex: 1; word-break: keep-all; }
+  .sheet-meta { padding: 8px 14px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .sheet-body { padding: 12px 14px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; }
+  .sheet-body a { color: var(--accent); }
+  .sheet-body .quote { color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; margin-top: 10px; }
+  .files { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .files div::before { content: "📎 "; }
+  .sheet-foot { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 6px; justify-content: flex-end; }
+  .sheet-foot .btn { padding: 4px 12px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="pywebview-drag-region" title="잡고 끌어서 창 이동">
+  <h1><span>할 일<button id="calBtn" title="달력 보기 / 목록으로"><small id="today"></small><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></span>
+    <span class="winbtns"><button id="wTop" title="항상 위에 고정">⊤</button><button id="wMin" title="최소화">–</button><button id="wClose" title="닫기">✕</button></span></h1>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="tools">
+    <label><input type="checkbox" id="hideDone"> 끝낸 일 숨기기</label>
+    <span style="flex:1"></span>
+    <span id="count"></span>
+  </div>
+  <div class="status" id="status">연결 중…</div>
+</header>
+<main>
+  <div id="inbox"></div>
+  <div id="list"></div>
+  <div id="cal" style="display:none"></div>
+</main>
+<form id="add">
+  <input type="text" id="newTitle" placeholder="할 일 직접 추가" required>
+  <input type="date" id="newDue" title="마감일 (선택)">
+  <button>추가</button>
+</form>
+
+<div class="modal" id="modal">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head"><h3 id="mTitle"></h3><button class="x" id="mClose" title="닫기">✕</button></div>
+    <div class="sheet-meta" id="mMeta"></div>
+    <div class="sheet-body" id="mBody"></div>
+    <div class="files" id="mFiles"></div>
+    <div class="sheet-foot" id="mFoot"></div>
+  </div>
+</div>
+
+<script>
+const WD = "일월화수목금토";
+const LS = "coolmsg-todo-v1";
+let TASKS = [], HANDLED = new Set(), MSGS = [], tasksUpdated = "";
+let state = { done: {}, custom: [], hideDone: false, dismissed: {} };
+let online = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+
+function today0() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+function md(iso) { const d = new Date(iso.slice(0, 10) + "T00:00:00"); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; }
+function dday(due) { return due ? Math.round((new Date(due + "T00:00:00") - today0()) / 86400000) : null; }
+function dueTag(due, quiet) {
+  const n = dday(due); if (n === null) return "";
+  let txt = `${md(due)} · D-${n}`, cls = "";
+  if (n < 0) { txt = `${md(due)} 지남`; cls = "d-over"; }
+  else if (n === 0) { txt = "오늘까지"; cls = "d-today"; }
+  else if (n <= 3) cls = "d-soon";
+  return `<span class="tag ${quiet ? "" : cls}">${txt}</span>`;
+}
+function msgTime(iso) {
+  const d = new Date(iso), t = today0();
+  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return d >= t ? `오늘 ${hm}` : `${md(iso)} ${hm}`;
+}
+
+// ── 저장: 서버(state.json) + 브라우저 백업 ──
+function saveState() {
+  try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {}
+  fetch("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state) }).catch(() => {});
+}
+async function loadState() {
+  let server = null, local = null;
+  try { server = await (await fetch("/api/state")).json(); } catch (e) {}
+  try { local = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
+  const src = server && Object.keys(server).length ? server : (local || {});
+  state = Object.assign({ done: {}, custom: [], hideDone: false, dismissed: {} }, src);
+  if (!(server && Object.keys(server).length) && local) saveState(); // 예전 체크 상태 옮기기
+}
+
+async function loadTasks() {
+  try {
+    const j = await (await fetch("/api/tasks")).json();
+    TASKS = j.tasks || []; HANDLED = new Set(j.handled || []); tasksUpdated = j.updated || "";
+  } catch (e) {}
+}
+async function loadMsgs() {
+  try {
+    const j = await (await fetch("/api/messages")).json();
+    if (!j.ok) throw new Error(j.error);
+    MSGS = j.messages; online = true;
+    $("status").className = "status";
+    $("status").textContent = `메시지 확인 ${j.checked.slice(11, 16)}` +
+      (tasksUpdated ? ` · Claude 정리 ${msgTime(tasksUpdated)}` : "");
+  } catch (e) {
+    online = false;
+    $("status").className = "status err";
+    $("status").textContent = "메시지 서버에 연결 안 됨 — 바탕화면 「쿨메신저 할 일」로 다시 여세요.";
+  }
+}
+
+// ── 새 메시지 (아직 할 일로 정리 안 된 것) ──
+function inboxMsgs() {
+  const linked = new Set(TASKS.concat(state.custom).map(t => t.msg).filter(Boolean));
+  return MSGS.filter(m => !linked.has(m.key) && !HANDLED.has(m.key) && !state.dismissed[m.key]);
+}
+function renderInbox() {
+  const box = $("inbox"); box.innerHTML = "";
+  const list = inboxMsgs();
+  document.title = list.length ? `(${list.length}) 쿨메신저 할 일` : "쿨메신저 할 일";
+  $("calBtn").dataset.n = "";
+  if (!list.length) return;
+  const h = document.createElement("h2");
+  h.innerHTML = `새 메시지 <span class="n">${list.length}</span> <span style="font-weight:normal">— 아직 정리 안 됨</span>`;
+  box.appendChild(h);
+  for (const m of list) {
+    const el = document.createElement("div");
+    el.className = "item msg" + (m.candidate ? " cand" : "");
+    el.innerHTML = `<div class="body">
+        <div class="title">${esc(m.sender)} · ${esc(m.title || m.text.slice(0, 30))}</div>
+        <div class="snippet">${esc(m.text)}</div>
+        <div class="meta">
+          <span class="tag">${msgTime(m.date)}</span>
+          ${m.candidate ? `<span class="tag cand-tag">할 일 후보</span>` : ""}
+          ${m.due ? dueTag(m.due) : ""}
+          ${m.files.length ? `<span class="tag">📎 ${m.files.length}</span>` : ""}
+          <button class="btn" data-a="view">메시지 보기</button>
+          <button class="btn primary" data-a="add">할 일로</button>
+        </div></div>
+      <button class="x" data-a="dismiss" title="할 일 아님 (숨기기)">✕</button>`;
+    el.onclick = e => {
+      const a = e.target.dataset.a;
+      if (a === "view") openMsg(m.key);
+      else if (a === "add") addFromMsg(m);
+      else if (a === "dismiss") { state.dismissed[m.key] = 1; saveState(); render(); }
+    };
+    box.appendChild(el);
+  }
+}
+function addFromMsg(m) {
+  if (state.custom.some(t => t.msg === m.key)) return;
+  const title = (m.title || m.text).replace(/\s+/g, " ").slice(0, 60);
+  state.custom.push({ id: "m" + m.key, msg: m.key, due: m.due || "", type: "todo", title, detail: "", from: m.sender, custom: true });
+  saveState(); render(); closeMsg();
+}
+
+// ── 할 일 목록 ──
+function group(t) {
+  const n = dday(t.due);
+  if (n === null) return t.type === "info" ? "참고" : "날짜 없음 · 확인 필요";
+  if (n <= 0) return "오늘 / 지난 일";
+  if (n <= 7) return "이번 주";
+  return "나중에";
+}
+const ORDER = ["오늘 / 지난 일", "이번 주", "날짜 없음 · 확인 필요", "나중에", "참고"];
+const TYPE_TAG = { opt: "해당 시", info: "참고" };
+
+function renderList() {
+  const all = TASKS.concat(state.custom);
+  const list = $("list"); list.innerHTML = "";
+  const groups = {};
+  for (const t of all) (groups[group(t)] ||= []).push(t);
+  let shown = 0;
+  for (const g of ORDER) {
+    let items = (groups[g] || []).slice().sort((a, b) =>
+      (!!state.done[a.id] - !!state.done[b.id]) || (a.due || "9").localeCompare(b.due || "9"));
+    if (state.hideDone) items = items.filter(t => !state.done[t.id]);
+    if (!items.length) continue;
+    const h = document.createElement("h2"); h.textContent = g; list.appendChild(h);
+    for (const t of items) { shown++; list.appendChild(makeItem(t)); }
+  }
+  if (!shown) list.innerHTML = '<div class="empty">남은 할 일이 없어요 🎉</div>';
+  updateProgress();
+}
+function updateProgress() {
+  const todo = TASKS.concat(state.custom).filter(t => t.type !== "info");
+  const doneN = todo.filter(t => state.done[t.id]).length;
+  $("count").textContent = `${doneN} / ${todo.length} 완료`;
+  $("prog").style.width = (todo.length ? doneN / todo.length * 100 : 0) + "%";
+}
+function makeItem(t) {
+      const done = !!state.done[t.id];
+      const el = document.createElement("div");
+      el.className = "item" + (done ? " done" : "");
+      const tags = [];
+      if (t.due) tags.push(t.type === "info" ? `<span class="tag">${md(t.due)}</span>` : dueTag(t.due, done));
+      if (TYPE_TAG[t.type]) tags.push(`<span class="tag opt">${TYPE_TAG[t.type]}</span>`);
+      if (t.from) tags.push(`<span class="tag">${esc(t.from)}</span>`);
+      if (t.link) tags.push(`<a class="btn" href="${esc(t.link)}" target="_blank" rel="noopener">링크 열기</a>`);
+      if (t.msg) tags.push(`<button class="btn" data-a="view">메시지 보기</button>`);
+      el.innerHTML = `<input type="checkbox" ${done ? "checked" : ""}>
+        <div class="body"><div class="title">${esc(t.title)}</div>
+        ${t.detail ? `<div class="detail">${esc(t.detail)}</div>` : ""}
+        <div class="meta">${tags.join("")}</div></div>
+        ${t.custom ? '<button class="x" data-a="del" title="삭제">✕</button>' : ""}`;
+      el.querySelector("input").onchange = e => {
+        if (e.target.checked) state.done[t.id] = Date.now(); else delete state.done[t.id];
+        saveState(); render();
+      };
+      el.onclick = e => {
+        const a = e.target.dataset.a;
+        if (a === "view") openMsg(t.msg);
+        if (a === "del") { state.custom = state.custom.filter(c => c.id !== t.id); delete state.done[t.id]; saveState(); render(); }
+      };
+      return el;
+}
+
+// ── 달력 ──
+let calMonth = null, calSel = null;  // calMonth: 해당 달 1일, calSel: "YYYY-MM-DD"
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function dotClass(t) {
+  if (state.done[t.id]) return "done";
+  if (t.type === "info") return "info";
+  const n = dday(t.due);
+  return n <= 0 ? "red" : n <= 3 ? "orange" : "plain";
+}
+function renderCal() {
+  const t0 = today0();
+  if (!calMonth) calMonth = new Date(t0.getFullYear(), t0.getMonth(), 1);
+  if (!calSel) calSel = iso(t0);
+  const all = TASKS.concat(state.custom);
+  const byDay = {};
+  for (const t of all) if (t.due) (byDay[t.due] ||= []).push(t);
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
+  let cells = "";
+  for (let i = 0; i < first.getDay(); i++) cells += `<div class="cd empty"></div>`;
+  for (let d = 1; d <= days; d++) {
+    const key = iso(new Date(y, m, d)), ts = byDay[key] || [], wd = new Date(y, m, d).getDay();
+    const dots = ts.slice(0, 4).map(t => `<i class="${dotClass(t)}"></i>`).join("") + (ts.length > 4 ? `<b>+${ts.length - 4}</b>` : "");
+    cells += `<button class="cd${key === iso(t0) ? " today" : ""}${key === calSel ? " sel" : ""}${wd === 0 ? " sun" : wd === 6 ? " sat" : ""}" data-d="${key}">
+      <span class="num">${d}</span><span class="dots">${dots}</span></button>`;
+  }
+  const noDue = all.filter(t => !t.due && t.type !== "info" && !state.done[t.id]).length;
+  $("cal").innerHTML = `
+    <div class="cal-head">
+      <button class="nav" data-m="-1" title="이전 달">‹</button>
+      <strong>${y}년 ${m + 1}월</strong>
+      <button class="nav" data-m="1" title="다음 달">›</button>
+      <span style="flex:1"></span>
+      <button class="btn" data-m="0">오늘</button>
+    </div>
+    <div class="cal-grid">${[..."일월화수목금토"].map((w, i) => `<div class="wd${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${w}</div>`).join("")}${cells}</div>
+    <div class="cal-legend"><span><i class="red"></i>오늘·지남</span><span><i class="orange"></i>3일 이내</span><span><i class="plain"></i>할 일</span><span><i class="info"></i>일정</span></div>
+    <h2>${md(calSel)} 할 일</h2><div id="calDay"></div>
+    ${noDue ? `<div class="cal-note">마감일 없는 할 일 ${noDue}개는 목록에서 볼 수 있어요.</div>` : ""}`;
+  const dayBox = $("calDay"), list = (byDay[calSel] || []).slice()
+    .sort((a, b) => !!state.done[a.id] - !!state.done[b.id]);
+  if (list.length) list.forEach(t => dayBox.appendChild(makeItem(t)));
+  else dayBox.innerHTML = '<div class="empty">이 날은 마감인 일이 없어요.</div>';
+  $("cal").onclick = e => {
+    const nav = e.target.closest("[data-m]"), cell = e.target.closest(".cd[data-d]");
+    if (nav) {
+      const k = +nav.dataset.m;
+      if (k === 0) { calMonth = new Date(t0.getFullYear(), t0.getMonth(), 1); calSel = iso(t0); }
+      else calMonth = new Date(y, m + k, 1);
+      renderCal();
+    } else if (cell) { calSel = cell.dataset.d; renderCal(); }
+  };
+  updateProgress();
+}
+
+let view = "list";
+function setView(v) {
+  view = v;
+  $("calBtn").classList.toggle("on", v === "cal");
+  $("inbox").style.display = $("list").style.display = v === "cal" ? "none" : "";
+  $("cal").style.display = v === "cal" ? "" : "none";
+  render();
+}
+function render() {
+  const d = today0(); $("today").textContent = `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`;
+  if (view === "cal") { renderCal(); document.title = "쿨메신저 할 일"; renderInboxTitleOnly(); }
+  else { renderInbox(); renderList(); }
+}
+function renderInboxTitleOnly() {
+  const n = inboxMsgs().length;
+  document.title = n ? `(${n}) 쿨메신저 할 일` : "쿨메신저 할 일";
+  $("calBtn").dataset.n = n || "";
+}
+
+// ── 메시지 원문 보기 ──
+async function openMsg(key) {
+  $("mTitle").textContent = "불러오는 중…"; $("mMeta").textContent = ""; $("mBody").innerHTML = "";
+  $("mFiles").style.display = "none"; $("mFoot").innerHTML = "";
+  $("modal").classList.add("open");
+  try {
+    const j = await (await fetch("/api/message?key=" + key)).json();
+    if (!j.ok) throw 0;
+    const m = j.message;
+    $("mTitle").textContent = m.title || "(제목 없음)";
+    $("mMeta").textContent = `${m.sender} · ${m.date.replace("T", " ")}` + (m.receivers ? ` · 받는 사람 ${m.receivers}명` : "");
+    const i = m.text.search(/\n?[^\n]*님이 보낸글 >>/);
+    $("mBody").innerHTML = i > 0
+      ? linkify(m.text.slice(0, i)) + `<div class="quote">${linkify(m.text.slice(i).trim())}</div>`
+      : linkify(m.text);
+    if (m.files.length) {
+      $("mFiles").style.display = "";
+      $("mFiles").innerHTML = m.files.map(f => `<div>${esc(f)}</div>`).join("") +
+        `<div style="color:var(--muted);margin-top:4px">※ 첨부 파일은 쿨메신저 메시지 관리함에서 저장/열기</div>`.replace("<div", "<div class=\"note\"");
+    }
+    const inTasks = TASKS.concat(state.custom).some(t => t.msg === m.key);
+    $("mFoot").innerHTML = (inTasks ? "" : `<button class="btn primary" id="mAdd">할 일로 추가</button>`) +
+      `<button class="btn" id="mClose2">닫기</button>`;
+    $("mClose2").onclick = closeMsg;
+    if (!inTasks) $("mAdd").onclick = () => addFromMsg(MSGS.find(x => x.key === m.key) ||
+      { key: m.key, title: m.title, text: m.text, sender: m.sender, due: "" });
+  } catch (e) {
+    $("mTitle").textContent = "메시지를 불러오지 못했어요";
+    $("mBody").textContent = online ? "쿨메신저에서 삭제된 메시지일 수 있어요." : "메시지 서버에 연결되지 않았어요.";
+  }
+}
+function closeMsg() { $("modal").classList.remove("open"); }
+$("mClose").onclick = closeMsg;
+$("modal").onclick = e => { if (e.target === $("modal")) closeMsg(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMsg(); });
+
+$("calBtn").onclick = () => setView(view === "cal" ? "list" : "cal");
+$("hideDone").onchange =() => { state.hideDone = $("hideDone").checked; saveState(); render(); };
+$("add").onsubmit = e => {
+  e.preventDefault();
+  const title = $("newTitle").value.trim(); if (!title) return;
+  state.custom.push({ id: "c" + Date.now(), due: $("newDue").value, type: "todo", title, detail: "", from: "직접 추가", custom: true });
+  e.target.reset(); saveState(); render();
+};
+
+// 스티커 창(pywebview)에서 열렸을 때만 창 버튼 표시
+function initNative() {
+  const api = window.pywebview && window.pywebview.api; if (!api) return;
+  document.body.classList.add("native");
+  // 머리 부분의 버튼·체크박스를 누를 땐 창이 끌려가지 않게
+  document.querySelectorAll("header input, header label, header button").forEach(el =>
+    el.addEventListener("mousedown", e => e.stopPropagation()));
+  const top = $("wTop");
+  api.get_on_top().then(v => top.classList.toggle("on", !!v));
+  top.onclick = () => api.toggle_on_top().then(v => top.classList.toggle("on", !!v));
+  $("wMin").onclick = () => api.minimize();
+  $("wClose").onclick = () => api.close();
+  initGrips(api);
+}
+
+// 가장자리를 끌어 창 크기 조절: 화면 좌표 기준 이동량만큼 x/y/w/h 계산
+function initGrips(api) {
+  for (const dir of ["l", "r", "b", "bl", "br"]) {
+    const g = document.createElement("div"); g.className = "grip " + dir; document.body.appendChild(g);
+    g.addEventListener("pointerdown", async e => {
+      e.preventDefault(); g.setPointerCapture(e.pointerId);
+      document.body.classList.add("resizing");
+      const start = await api.get_bounds(), sx = e.screenX, sy = e.screenY;
+      let pending = null, busy = false;
+      const push = async () => {
+        if (busy || !pending) return;
+        busy = true; const b = pending; pending = null;
+        try { await api.set_bounds(b.x, b.y, b.w, b.h); } catch (err) {}
+        busy = false; push();
+      };
+      const move = ev => {
+        const dx = ev.screenX - sx, dy = ev.screenY - sy;
+        let { x, y, w, h } = start;
+        if (dir.includes("l")) { const nw = Math.max(300, start.w - dx); x = start.x + (start.w - nw); w = nw; }
+        if (dir.includes("r")) w = Math.max(300, start.w + dx);
+        if (dir.includes("b")) h = Math.max(300, start.h + dy);
+        pending = { x, y, w, h }; push();
+      };
+      const up = () => {
+        g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up);
+        document.body.classList.remove("resizing"); api.end_resize();
+      };
+      g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+    });
+  }
+}
+window.addEventListener("pywebviewready", initNative);
+if (window.pywebview) initNative();
+
+(async () => {
+  await loadState(); $("hideDone").checked = state.hideDone;
+  await loadTasks(); await loadMsgs(); render();
+  setInterval(async () => { await loadMsgs(); render(); }, 30000);   // 새 메시지 30초마다
+  setInterval(async () => { await loadTasks(); render(); }, 120000); // Claude 정리 결과 2분마다
+})();
+</script>
+</body>
+</html>
