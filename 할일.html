@@ -196,6 +196,9 @@
   .files div::before { content: "📎 "; }
   .sheet-foot { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 6px; justify-content: flex-end; }
   .sheet-foot .btn { padding: 4px 12px; font-size: 13px; }
+  .date-btn { border: 0; background: none; padding: 0; margin: 0; cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 4px; }
+  .date-btn:hover .tag { outline: 1px solid var(--sub); }
+  .date-btn .mine { font-size: 11px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -235,7 +238,7 @@
 const WD = "일월화수목금토";
 const LS = "coolmsg-todo-v1";
 let TASKS = [], HANDLED = new Set(), MSGS = [], tasksUpdated = "", LASTKEY = 0, tasksBy = "AI";
-let state = { done: {}, custom: [], hideDone: false, dismissed: {} };
+let state = { done: {}, custom: [], hideDone: false, dismissed: {}, dueSet: {} };
 let online = false;
 
 const $ = id => document.getElementById(id);
@@ -272,11 +275,11 @@ async function loadState() {
   try { server = await (await fetch("/api/state")).json(); } catch (e) {}
   try { local = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
   const hasServer = server && Object.keys(server).length;
-  state = Object.assign({ done: {}, custom: [], hideDone: false, dismissed: {} }, hasServer ? server : (local || {}));
+  state = Object.assign({ done: {}, custom: [], hideDone: false, dismissed: {}, dueSet: {} }, hasServer ? server : (local || {}));
   // 서버 저장이 한 번 실패했던 숨김·체크도 잃지 않게 브라우저 백업과 합침
   let merged = false;
   if (hasServer && local) {
-    for (const k of ["dismissed", "done"]) for (const [id, v] of Object.entries(local[k] || {}))
+    for (const k of ["dismissed", "done", "dueSet"]) for (const [id, v] of Object.entries(local[k] || {}))
       if (!(id in state[k])) { state[k][id] = v; merged = true; }
     for (const t of local.custom || []) if (!state.custom.some(c => c.id === t.id)) { state.custom.push(t); merged = true; }
   }
@@ -353,6 +356,27 @@ function addFromMsg(m) {
 }
 
 // ── 할 일 목록 ──
+// 직접 정한 날짜(state.dueSet[id])가 AI가 정한 날짜보다 우선. "" = 날짜 지움
+function allTasks() {
+  return TASKS.concat(state.custom).map(t =>
+    t.id in state.dueSet ? Object.assign({}, t, { due: state.dueSet[t.id], dueMine: true }) : t);
+}
+function pickDate(t, anchor) {
+  const inp = document.createElement("input");
+  inp.type = "date"; inp.className = "date-pick"; inp.value = t.due || "";
+  const r = anchor.getBoundingClientRect();
+  inp.style.cssText = `position:fixed;left:${r.left}px;top:${r.bottom}px;width:1px;height:1px;opacity:0;border:0;padding:0`;
+  document.body.appendChild(inp);
+  let gone = false;
+  const done = () => { if (!gone) { gone = true; inp.remove(); } };
+  inp.onchange = () => {
+    const orig = (TASKS.concat(state.custom).find(x => x.id === t.id) || {}).due || "";
+    if (inp.value === orig) delete state.dueSet[t.id]; else state.dueSet[t.id] = inp.value;
+    saveState(); done(); render();
+  };
+  inp.onblur = () => setTimeout(done, 300);
+  try { inp.showPicker(); } catch (e) { inp.style.cssText += ";opacity:1;width:auto;height:auto"; inp.focus(); }
+}
 function group(t) {
   const n = dday(t.due);
   if (n === null) return t.type === "info" ? "참고" : "날짜 없음 · 확인 필요";
@@ -364,7 +388,7 @@ const ORDER = ["오늘 / 지난 일", "이번 주", "날짜 없음 · 확인 필
 const TYPE_TAG = { opt: "해당 시", info: "참고" };
 
 function renderList() {
-  const all = TASKS.concat(state.custom);
+  const all = allTasks();
   const list = $("list"); list.innerHTML = "";
   const groups = {};
   for (const t of all) (groups[group(t)] ||= []).push(t);
@@ -381,7 +405,7 @@ function renderList() {
   updateProgress();
 }
 function updateProgress() {
-  const todo = TASKS.concat(state.custom).filter(t => t.type !== "info");
+  const todo = allTasks().filter(t => t.type !== "info");
   const doneN = todo.filter(t => state.done[t.id]).length;
   $("count").textContent = `${doneN} / ${todo.length} 완료`;
   $("prog").style.width = (todo.length ? doneN / todo.length * 100 : 0) + "%";
@@ -391,7 +415,8 @@ function makeItem(t) {
       const el = document.createElement("div");
       el.className = "item" + (done ? " done" : "");
       const tags = [];
-      if (t.due) tags.push(t.type === "info" ? `<span class="tag">${md(t.due)}</span>` : dueTag(t.due, done));
+      if (t.due) tags.push(`<button class="date-btn" data-a="date" title="날짜 바꾸기">${t.type === "info" ? `<span class="tag">${md(t.due)}</span>` : dueTag(t.due, done)}${t.dueMine ? '<span class="mine">직접</span>' : ""}</button>`);
+      else if (!done) tags.push(`<button class="btn" data-a="date">📅 날짜 정하기</button>`);
       if (TYPE_TAG[t.type]) tags.push(`<span class="tag opt">${TYPE_TAG[t.type]}</span>`);
       if (t.from) tags.push(`<span class="tag">${esc(t.from)}</span>`);
       if (t.link) tags.push(`<a class="btn" href="${esc(t.link)}" target="_blank" rel="noopener">링크 열기</a>`);
@@ -408,6 +433,8 @@ function makeItem(t) {
       el.onclick = e => {
         const a = e.target.dataset.a;
         if (a === "view") openMsg(t.msg);
+        const db = e.target.closest("[data-a=date]");
+        if (db) pickDate(t, db);
         if (a === "del") { state.custom = state.custom.filter(c => c.id !== t.id); delete state.done[t.id]; saveState(); render(); }
       };
       return el;
@@ -426,7 +453,7 @@ function renderCal() {
   const t0 = today0();
   if (!calMonth) calMonth = new Date(t0.getFullYear(), t0.getMonth(), 1);
   if (!calSel) calSel = iso(t0);
-  const all = TASKS.concat(state.custom);
+  const all = allTasks();
   const byDay = {};
   for (const t of all) if (t.due) (byDay[t.due] ||= []).push(t);
   const y = calMonth.getFullYear(), m = calMonth.getMonth();
