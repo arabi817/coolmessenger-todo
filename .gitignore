@@ -4,6 +4,10 @@ state.json
 window.json
 config.json
 sticky.log
+내업무.txt
+ai_update.log
+tasks.dry-run.json
+.ai_update.lock
 *.tmp
 
 # 실행할 때 생기는 파일

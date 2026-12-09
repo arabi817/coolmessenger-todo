@@ -9,6 +9,8 @@
 - `tasks.json` — 할 일 목록(Claude 예약 작업이 갱신). `state.json` — 사용자 체크 상태. 둘 다 개인정보라 저장소에 올리지 않음.
 - `install.ps1`/`설치.bat` — 파이썬 확인, pywebview 설치, 로그인 자동 실행(작업 스케줄러 `CoolMessengerTodo`), 바탕화면 아이콘.
 - `정리지침_템플릿.md` — 1시간마다 자동 정리하는 Claude 예약 작업의 지침 원본.
+- `ai_update.py` + `codex_on.ps1`(`자동정리_Codex_켜기.bat`) — ChatGPT(Codex) 사용자용 자동 정리. 작업 스케줄러 `CoolMessengerTodoCodex`가 평일 8~17시 매시 실행. 파이썬이 DB를 읽고 Codex(`codex exec -s read-only`, 빈 폴더, `--output-schema`)에게는 판단만 맡긴 뒤 검사해서 tasks.json에 합침. 교사 업무 설명은 `내업무.txt`. Claude 사용자는 이걸 켜지 말 것(같은 tasks.json을 두 AI가 고치게 됨).
+- 새 메시지 칸은 `tasks.json`의 `lastKey`보다 큰 메시지만 보여 준다(AI가 읽은 건 다시 안 뜸). `state.json`의 `dismissed`(✕)는 AI가 할 일로 만들면 안 된다.
 
 ## 설치 순서
 1. **`설치.bat`은 사용자가 직접 더블클릭하게 하세요.** Claude 셸(샌드박스) 안에서 `pip install`이나 설치 스크립트를 돌리면 패키지가 샌드박스 안에만 설치되어, 컴퓨터를 켤 때 창이 뜨지 않는 문제가 생깁니다(실제로 겪은 문제). 파일 탐색기에서 이 폴더를 열어 주고(`explorer .`) 더블클릭하라고 안내합니다.

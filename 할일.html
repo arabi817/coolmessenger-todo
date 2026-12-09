@@ -234,7 +234,7 @@
 <script>
 const WD = "일월화수목금토";
 const LS = "coolmsg-todo-v1";
-let TASKS = [], HANDLED = new Set(), MSGS = [], tasksUpdated = "";
+let TASKS = [], HANDLED = new Set(), MSGS = [], tasksUpdated = "", LASTKEY = 0, tasksBy = "AI";
 let state = { done: {}, custom: [], hideDone: false, dismissed: {} };
 let online = false;
 
@@ -260,23 +260,34 @@ function msgTime(iso) {
 }
 
 // ── 저장: 서버(state.json) + 브라우저 백업 ──
+let stateDirty = false; // 서버 저장 실패 시 다음 갱신 때 다시 보냄
 function saveState() {
   try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {}
-  fetch("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state) }).catch(() => {});
+  stateDirty = true;
+  fetch("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state) })
+    .then(r => { if (r.ok) stateDirty = false; }).catch(() => {});
 }
 async function loadState() {
   let server = null, local = null;
   try { server = await (await fetch("/api/state")).json(); } catch (e) {}
   try { local = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
-  const src = server && Object.keys(server).length ? server : (local || {});
-  state = Object.assign({ done: {}, custom: [], hideDone: false, dismissed: {} }, src);
-  if (!(server && Object.keys(server).length) && local) saveState(); // 예전 체크 상태 옮기기
+  const hasServer = server && Object.keys(server).length;
+  state = Object.assign({ done: {}, custom: [], hideDone: false, dismissed: {} }, hasServer ? server : (local || {}));
+  // 서버 저장이 한 번 실패했던 숨김·체크도 잃지 않게 브라우저 백업과 합침
+  let merged = false;
+  if (hasServer && local) {
+    for (const k of ["dismissed", "done"]) for (const [id, v] of Object.entries(local[k] || {}))
+      if (!(id in state[k])) { state[k][id] = v; merged = true; }
+    for (const t of local.custom || []) if (!state.custom.some(c => c.id === t.id)) { state.custom.push(t); merged = true; }
+  }
+  if ((!hasServer && local) || merged) saveState();
 }
 
 async function loadTasks() {
   try {
     const j = await (await fetch("/api/tasks")).json();
     TASKS = j.tasks || []; HANDLED = new Set(j.handled || []); tasksUpdated = j.updated || "";
+    LASTKEY = +j.lastKey || 0; tasksBy = j.by || "AI";
   } catch (e) {}
 }
 async function loadMsgs() {
@@ -286,7 +297,8 @@ async function loadMsgs() {
     MSGS = j.messages; online = true;
     $("status").className = "status";
     $("status").textContent = `메시지 확인 ${j.checked.slice(11, 16)}` +
-      (tasksUpdated ? ` · Claude 정리 ${msgTime(tasksUpdated)}` : "");
+      (tasksUpdated ? ` · ${esc(tasksBy)} 정리 ${msgTime(tasksUpdated)}` : "");
+    if (stateDirty) saveState();
   } catch (e) {
     online = false;
     $("status").className = "status err";
@@ -296,8 +308,9 @@ async function loadMsgs() {
 
 // ── 새 메시지 (아직 할 일로 정리 안 된 것) ──
 function inboxMsgs() {
+  // AI가 이미 읽은 메시지(키 ≤ lastKey)는 할 일로 남았든, 정리 후 지워졌든 다시 띄우지 않음
   const linked = new Set(TASKS.concat(state.custom).map(t => t.msg).filter(Boolean));
-  return MSGS.filter(m => !linked.has(m.key) && !HANDLED.has(m.key) && !state.dismissed[m.key]);
+  return MSGS.filter(m => !(LASTKEY && m.key <= LASTKEY) && !linked.has(m.key) && !HANDLED.has(m.key) && !state.dismissed[m.key]);
 }
 function renderInbox() {
   const box = $("inbox"); box.innerHTML = "";
