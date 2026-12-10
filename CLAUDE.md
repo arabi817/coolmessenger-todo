@@ -10,7 +10,7 @@
 - `install.ps1`/`설치.bat` — 파이썬 확인, pywebview 설치, 로그인 자동 실행(작업 스케줄러 `CoolMessengerTodo`), 바탕화면 아이콘.
 - `정리지침_템플릿.md` — 1시간마다 자동 정리하는 Claude 예약 작업의 지침 원본.
 - `ai_update.py` + `codex_on.ps1`(`자동정리_Codex_켜기.bat`) — ChatGPT(Codex) 사용자용 자동 정리. 작업 스케줄러 `CoolMessengerTodoCodex`가 평일 8~17시 매시 실행. 파이썬이 DB를 읽고 Codex(`codex exec -s read-only`, 빈 폴더, `--output-schema`)에게는 판단만 맡긴 뒤 검사해서 tasks.json에 합침. 교사 업무 설명은 `내업무.txt`. Claude 사용자는 이걸 켜지 말 것(같은 tasks.json을 두 AI가 고치게 됨).
-- `settings.json`의 `"auto": false`이면 자동 정리를 건너뛴다(할 일 창 ⚙ 설정에서 바꿈). `내업무.txt`도 ⚙ 설정에서 고치며, Claude·Codex 정리 둘 다 이 파일을 읽는다.
+- `settings.json`의 `"auto": false`이면 자동 정리를 건너뛴다. `"engine"`(`claude`/`codex`)이 고른 AI만 정리하고 다른 쪽은 건너뛴다(Codex 작업 스케줄러도 같이 켜고 끔). 둘 다 할 일 창 ⚙ 설정에서 바꿈. `내업무.txt`도 ⚙ 설정에서 고치며, Claude·Codex 정리 둘 다 이 파일을 읽는다.
 - 새 메시지 칸은 `tasks.json`의 `lastKey`보다 큰 메시지만 보여 준다(AI가 읽은 건 다시 안 뜸). `state.json`의 `dismissed`(✕)는 AI가 할 일로 만들면 안 된다.
 
 ## 설치 순서

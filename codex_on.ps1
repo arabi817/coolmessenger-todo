@@ -79,6 +79,12 @@ $p = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Lim
 try { Register-ScheduledTask -TaskName 'CoolMessengerTodoCodex' -Action $a -Trigger $t -Settings $s -Principal $p -Description '쿨메신저 할 일 — Codex로 1시간마다 정리' -Force -ErrorAction Stop | Out-Null }
 catch { Say "자동 정리 등록에 실패했습니다: $_" Red; exit 1 }
 Say "5/5 평일 8~17시 매시 자동 정리 등록" Green
+# 할 일 창 ⚙ 설정의 AI를 Codex로 (Claude 예약 작업은 이 값을 보고 건너뜀)
+$setp = Join-Path $App 'settings.json'
+$set = @{}
+if (Test-Path $setp) { try { (Get-Content $setp -Raw -Encoding UTF8 | ConvertFrom-Json).psobject.Properties | % { $set[$_.Name] = $_.Value } } catch {} }
+$set['engine'] = 'codex'; $set['auto'] = $true
+[IO.File]::WriteAllText($setp, ($set | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
 
 Say "`n지금 한 번 정리해 봅니다... (1~3분)"
 & $py (Join-Path $App 'ai_update.py')

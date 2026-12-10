@@ -329,8 +329,12 @@ def merge_titles(data, answer, cands):
 
 def main():
     dry = "--dry-run" in sys.argv
-    if not dry and read_json("settings.json", {}).get("auto", True) is False:
+    st = read_json("settings.json", {})
+    if not dry and st.get("auto", True) is False:
         log("자동 정리가 꺼져 있어 건너뜀 (할 일 창 ⚙ 설정에서 켤 수 있음)")
+        return 0
+    if not dry and st.get("engine") == "claude":
+        log("설정에서 Claude를 골라 Codex 정리는 건너뜀")
         return 0
     if os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < TIMEOUT + 60:
         log("이미 정리 중이라 건너뜀")

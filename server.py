@@ -214,6 +214,42 @@ PROFILE_TEMPLATE = ("학교급·교과: (예: 중학교 과학)\n맡은 업무: 
                     "담임: (예: 2학년 3반 / 담임 아님)\n해당 없는 일: (예: 자율동아리 담당 아님)\n")
 
 
+CODEX_TASK = "CoolMessengerTodoCodex"
+_NOWIN = 0x08000000  # CREATE_NO_WINDOW
+
+
+def _codex_status():
+    """Codex 쪽 준비 상태: 프로그램 설치 여부, 작업 스케줄러 등록 여부."""
+    import subprocess
+    found = any(shutil.which(n) for n in ("codex.cmd", "codex.exe", "codex")) or \
+        os.path.exists(os.path.join(os.environ.get("APPDATA", ""), "npm", "codex.cmd"))
+    try:
+        r = subprocess.run(["schtasks", "/Query", "/TN", CODEX_TASK], capture_output=True, creationflags=_NOWIN, timeout=10)
+        task = r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        task = False
+    return found, task
+
+
+def _codex_task(enable):
+    import subprocess
+    try:
+        r = subprocess.run(["schtasks", "/Change", "/TN", CODEX_TASK, "/ENABLE" if enable else "/DISABLE"],
+                           capture_output=True, creationflags=_NOWIN, timeout=10)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _claude_ready():
+    return os.path.exists(os.path.join(os.path.expanduser("~"), ".claude", "scheduled-tasks", "coolmsg-todo-update", "SKILL.md"))
+
+
+def _engine(s):
+    e = s.get("engine")
+    return e if e in ("claude", "codex") else ("codex" if _codex_status()[1] and not _claude_ready() else "claude")
+
+
 def _get_settings():
     s = _read_json("settings.json", {})
     try:
@@ -222,15 +258,23 @@ def _get_settings():
     except OSError:
         profile = ""
     t = _read_json("tasks.json", {})
+    codex_found, codex_task = _codex_status()
     return {"ok": True, "auto": s.get("auto", True) is not False, "profile": profile or PROFILE_TEMPLATE,
-            "by": t.get("by", ""), "updated": t.get("updated", "")}
+            "by": t.get("by", ""), "updated": t.get("updated", ""), "engine": _engine(s),
+            "ready": {"claude": _claude_ready(), "codex": codex_found and codex_task}}
 
 
 def _set_settings(req):
+    s = _read_json("settings.json", {})
     if "auto" in req:
-        s = _read_json("settings.json", {})
         s["auto"] = bool(req["auto"])
+    if req.get("engine") in ("claude", "codex"):
+        s["engine"] = req["engine"]
+    if "auto" in req or "engine" in req:
         _write_json("settings.json", s)
+        # Codex 작업은 'Codex를 쓰고 자동 정리 켬'일 때만 켜 둔다 (Claude는 settings.json을 보고 스스로 건너뜀)
+        if _codex_status()[1]:
+            _codex_task(_engine(s) == "codex" and s.get("auto", True) is not False)
     if "profile" in req:
         text = str(req["profile"]).replace("\r\n", "\n")[:4000]
         p = os.path.join(APP_DIR, "내업무.txt")

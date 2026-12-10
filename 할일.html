@@ -224,6 +224,13 @@
   .set-row small, .set-label small { color: var(--muted); font-size: 12px; font-weight: 400; }
   .set-status { font-size: 12.5px; color: var(--sub); background: var(--bg); border-radius: 8px; padding: 7px 10px; }
   .set-label { margin-top: 6px; }
+  .seg { display: flex; background: var(--bg); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--sub); padding: 7px 6px; border-radius: 8px; cursor: pointer; }
+  .seg button.on { background: var(--card); color: var(--text); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .set-sub { font-size: 12.5px; font-weight: 700; color: var(--sub); margin-bottom: -4px; }
+  .set-status { white-space: pre-line; }
+  .set-hint { font-size: 12px; color: var(--muted); margin-top: -4px; }
   .set-row > .sw-txt { flex: none; font-size: 13px; font-weight: 700; color: var(--muted); }
   .sw-txt.on { color: var(--accent); }
   #setProfile { width: 100%; font: inherit; font-size: 13.5px; line-height: 1.55; padding: 9px 10px; border: 1px solid var(--line);
@@ -268,6 +275,12 @@
     <div class="sheet-body set-body">
       <label class="set-row"><span><b>AI 자동 정리</b><small>평일 오전 8시~오후 5시, 1시간마다</small></span>
         <span class="sw-txt" id="setAutoTxt"></span><input type="checkbox" id="setAuto" class="switch"></label>
+      <div class="set-sub">정리할 AI</div>
+      <div class="seg" role="radiogroup" aria-label="정리할 AI">
+        <button type="button" role="radio" data-e="claude">Claude</button>
+        <button type="button" role="radio" data-e="codex">ChatGPT</button>
+      </div>
+      <div class="set-hint" id="setHint"></div>
       <div class="set-status" id="setStatus"></div>
       <label class="set-label" for="setProfile"><b>내 업무</b><small>AI가 어떤 메시지를 내 할 일로 넣을지 판단할 때 참고해요</small></label>
       <textarea id="setProfile" rows="7" maxlength="4000"></textarea>
@@ -352,7 +365,7 @@ async function loadMsgs() {
     MSGS = j.messages; online = true;
     $("status").className = "status";
     $("status").textContent = `메시지 확인 ${j.checked.slice(11, 16)}` +
-      (tasksUpdated ? ` · ${esc(tasksBy)} 정리 ${msgTime(tasksUpdated)}` : "");
+      (tasksUpdated ? ` · ${esc(tasksBy === "Codex" ? "ChatGPT" : tasksBy)} 정리 ${msgTime(tasksUpdated)}` : "");
     if (stateDirty) saveState();
   } catch (e) {
     online = false;
@@ -675,10 +688,27 @@ async function openSettings() {
     showSetStatus(j);
   } catch (e) { $("setStatus").textContent = "설정을 불러오지 못했어요 (메시지 서버 꺼짐)"; }
 }
+let SET = null;
+const ENGINE_NAME = { claude: "Claude", codex: "ChatGPT" };
+const NOT_READY = {
+  claude: "Claude 앱에 자동 정리 예약 작업이 아직 없어요. Claude 데스크톱 앱에서 \"쿨메신저 할 일 자동 정리 설정해줘\"라고 말해 주세요.",
+  codex: "Codex가 아직 준비되지 않았어요. _할일앱 폴더의 '자동정리_Codex_켜기.bat'을 한 번 더블클릭해 주세요."
+};
+function showEngine(j) {
+  document.querySelectorAll(".seg button").forEach(b => {
+    const on = b.dataset.e === j.engine;
+    b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+  });
+  $("setHint").textContent = j.ready && !j.ready[j.engine] ? NOT_READY[j.engine]
+    : j.engine === "claude" ? "컴퓨터와 Claude 데스크톱 앱이 켜져 있을 때 정리해요."
+    : "컴퓨터가 켜져 있으면 정리해요. 내 ChatGPT 계정으로 로그인한 Codex 프로그램을 써요.";
+}
 function showSetStatus(j) {
+  SET = j; showEngine(j);
   $("setAutoTxt").textContent = j.auto ? "켜짐" : "꺼짐"; $("setAutoTxt").classList.toggle("on", j.auto);
   $("setStatus").textContent = !j.auto ? "지금은 꺼져 있어요. 새 메시지는 위쪽 '새 메시지'에만 쌓여요."
-    : j.updated ? `마지막 자동 정리: ${msgTime(j.updated)} (${j.by || "AI"})` : "아직 정리한 적이 없어요";
+    : j.updated ? `마지막 자동 정리: ${msgTime(j.updated)} · ${j.by === "Codex" ? "ChatGPT" : (j.by || "AI")}가 함` +
+        ((j.by === "Codex" ? "codex" : "claude") !== j.engine ? `\n다음 정리부터 ${ENGINE_NAME[j.engine]}가 해요` : "") : "아직 정리한 적이 없어요";
 }
 function closeSettings() { $("setModal").classList.remove("open"); }
 async function saveSettings(body) {
@@ -689,6 +719,12 @@ async function saveSettings(body) {
   } catch (e) { $("setMsg").textContent = "저장하지 못했어요"; return false; }
 }
 $("wSet").onclick = openSettings;
+document.querySelectorAll(".seg button").forEach(b => b.onclick = async () => {
+  const e = b.dataset.e;
+  if (!SET || SET.engine === e) return;
+  if (SET.ready && !SET.ready[e]) { $("setHint").textContent = NOT_READY[e]; return; }
+  if (await saveSettings({ engine: e })) toast(`이제 ${ENGINE_NAME[e]}가 정리해요`);
+});
 $("setClose").onclick = $("setCancel").onclick = closeSettings;
 $("setModal").onclick = e => { if (e.target === $("setModal")) closeSettings(); };
 $("setAuto").onchange = async () => {
