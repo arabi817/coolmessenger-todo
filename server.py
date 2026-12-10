@@ -352,6 +352,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
             except (ValueError, KeyError, TypeError, OSError):
                 return self._send(400, {"ok": False})
+        if self.path == "/api/codex-setup" and self._local_origin_ok():
+            # ⚙ 설정에서 'ChatGPT'를 눌렀는데 아직 연결 전이면, 이 폴더의 Codex 켜기 파일을 새 창으로 연다
+            bat = os.path.join(APP_DIR, "자동정리_Codex_켜기.bat")
+            try:
+                os.startfile(bat)
+                return self._send(200, {"ok": True})
+            except OSError:
+                return self._send(500, {"ok": False})
         if self.path == "/api/settings" and self._local_origin_ok():
             try:
                 n = int(self.headers.get("Content-Length", 0))

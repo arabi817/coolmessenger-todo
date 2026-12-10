@@ -228,6 +228,8 @@
   .seg button { flex: 1; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--sub); padding: 7px 6px; border-radius: 8px; cursor: pointer; }
   .seg button.on { background: var(--card); color: var(--text); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .nw { white-space: nowrap; }
+  .set-hint .btn { margin-top: 6px; }
   .set-sub { font-size: 12.5px; font-weight: 700; color: var(--sub); margin-bottom: -4px; }
   .set-status { white-space: pre-line; }
   .set-hint { font-size: 12px; color: var(--muted); margin-top: -4px; }
@@ -273,7 +275,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <div class="sheet-head"><h3 id="setTitle">설정</h3><button class="x" id="setClose" title="닫기">✕</button></div>
     <div class="sheet-body set-body">
-      <label class="set-row"><span><b>AI 자동 정리</b><small>평일 오전 8시~오후 5시, 1시간마다</small></span>
+      <label class="set-row"><span><b>AI 자동 정리</b><small><span class="nw">평일 오전 8시~오후 5시,</span> <span class="nw">1시간마다</span></small></span>
         <span class="sw-txt" id="setAutoTxt"></span><input type="checkbox" id="setAuto" class="switch"></label>
       <div class="set-sub">정리할 AI</div>
       <div class="seg" role="radiogroup" aria-label="정리할 AI">
@@ -692,13 +694,31 @@ let SET = null;
 const ENGINE_NAME = { claude: "Claude", codex: "ChatGPT" };
 const NOT_READY = {
   claude: "Claude 앱에 자동 정리 예약 작업이 아직 없어요. Claude 데스크톱 앱에서 \"쿨메신저 할 일 자동 정리 설정해줘\"라고 말해 주세요.",
-  codex: "Codex가 아직 준비되지 않았어요. _할일앱 폴더의 '자동정리_Codex_켜기.bat'을 한 번 더블클릭해 주세요."
+  codex: "ChatGPT로 정리하려면 이 컴퓨터에 Codex 연결이 한 번 필요해요."
 };
+let setupPoll = null;
+function showCodexSetup() {
+  $("setHint").innerHTML = `${NOT_READY.codex}<br><button class="btn primary" id="codexGo">Codex 연결 시작</button>`;
+  $("codexGo").onclick = async () => {
+    const r = await fetch("/api/codex-setup", { method: "POST" }).catch(() => null);
+    if (!r || !r.ok) { $("setHint").textContent = "연결 창을 열지 못했어요. _할일앱 폴더의 '자동정리_Codex_켜기.bat'을 더블클릭해 주세요."; return; }
+    $("setHint").textContent = "검은 창이 열렸어요. 창의 안내대로 y 입력 → ChatGPT 로그인 → 메모장 저장 순서로 해 주세요. 끝나면 여기가 저절로 ChatGPT로 바뀌어요.";
+    clearInterval(setupPoll);
+    setupPoll = setInterval(async () => {   // 연결이 끝나면(codex_on이 engine=codex로 바꿈) 화면을 새로
+      if (!$("setModal").classList.contains("open")) return clearInterval(setupPoll);
+      try {
+        const j = await (await fetch("/api/settings")).json();
+        if (j.ready.codex && j.engine === "codex") { clearInterval(setupPoll); showSetStatus(j); toast("ChatGPT 연결이 끝났어요"); }
+      } catch (e) {}
+    }, 5000);
+  };
+}
 function showEngine(j) {
   document.querySelectorAll(".seg button").forEach(b => {
     const on = b.dataset.e === j.engine;
     b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
   });
+  if (j.ready && !j.ready[j.engine] && j.engine === "codex") return showCodexSetup();
   $("setHint").textContent = j.ready && !j.ready[j.engine] ? NOT_READY[j.engine]
     : j.engine === "claude" ? "컴퓨터와 Claude 데스크톱 앱이 켜져 있을 때 정리해요."
     : "컴퓨터가 켜져 있으면 정리해요. 내 ChatGPT 계정으로 로그인한 Codex 프로그램을 써요.";
@@ -722,7 +742,7 @@ $("wSet").onclick = openSettings;
 document.querySelectorAll(".seg button").forEach(b => b.onclick = async () => {
   const e = b.dataset.e;
   if (!SET || SET.engine === e) return;
-  if (SET.ready && !SET.ready[e]) { $("setHint").textContent = NOT_READY[e]; return; }
+  if (SET.ready && !SET.ready[e]) { if (e === "codex") showCodexSetup(); else $("setHint").textContent = NOT_READY[e]; return; }
   if (await saveSettings({ engine: e })) toast(`이제 ${ENGINE_NAME[e]}가 정리해요`);
 });
 $("setClose").onclick = $("setCancel").onclick = closeSettings;
