@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>쿨메신저 할 일 — 따라 하기 설명서</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* 교무실 게시판에 붙이는 '따라 하기' 카드 — 그림이 먼저, 설명은 한두 줄, 글씨는 크게.
+   아이보리 바탕 + 먹색 글씨, 누를 곳은 파랑 하나. 16:9 슬라이드, 인쇄하면 한 장에 한 슬라이드. */
+:root{--bg:#f3efe6;--paper:#fffdf8;--ink:#1a1814;--sub:#4d4840;--mute:#7a7365;--line:#e4dccb;--soft:#f2ede3;
+  --hi:#1d4ed8;--hi-bg:#e8efff;--warn:#b54708;--warn-bg:#fef0c7;--ok:#15803d;--ok-bg:#dcfce7}
+*{box-sizing:border-box;min-width:0}
+html{scroll-snap-type:y mandatory;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:#d9d3c6;color:var(--ink);font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+.slide{scroll-snap-align:center;width:min(100vw - 24px,(100vh - 24px)*16/9);aspect-ratio:16/9;margin:12px auto;background:var(--paper);
+  border-radius:1.2cqw;box-shadow:0 6px 30px rgba(40,30,10,.18);container-type:inline-size;position:relative;overflow:hidden}
+.in{position:absolute;inset:0;padding:4.2cqw 5cqw;display:flex;flex-direction:column}
+.page{position:absolute;right:2.6cqw;bottom:1.8cqw;font-size:1.2cqw;color:var(--mute)}
+.kick{font-size:1.5cqw;font-weight:700;color:var(--hi);letter-spacing:.02em;margin:0 0 .6cqw}
+h1{font-size:5cqw;line-height:1.15;margin:0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:3.3cqw;line-height:1.2;margin:0 0 2cqw;font-weight:800;letter-spacing:-.01em}
+p,li{font-size:1.9cqw;line-height:1.55;margin:0}
+.sub{color:var(--sub)}
+.row{display:flex;gap:3.5cqw;flex:1;align-items:center}
+.col{flex:1;display:flex;flex-direction:column;gap:1.4cqw}
+.no{display:inline-grid;place-items:center;width:3.4cqw;height:3.4cqw;border-radius:50%;background:var(--ink);color:var(--paper);font-weight:800;font-size:1.9cqw;flex:none}
+.steps{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:1.5cqw}
+.steps li{display:flex;gap:1.3cqw;align-items:flex-start}
+.steps li .no{background:var(--hi);width:2.9cqw;height:2.9cqw;font-size:1.6cqw;margin-top:.2cqw}
+.steps b{font-weight:800}
+.tip{background:var(--warn-bg);color:#7a3306;border-radius:1cqw;padding:1.1cqw 1.5cqw;font-size:1.6cqw;line-height:1.5}
+.good{background:var(--ok-bg);color:#14532d;border-radius:1cqw;padding:1.1cqw 1.5cqw;font-size:1.6cqw;line-height:1.5}
+.key{display:inline-block;background:var(--hi-bg);color:var(--hi);border-radius:.6cqw;padding:0 .7cqw;font-weight:800}
+/* 앱 사진 + 번호 표시 */
+.phone{position:relative;height:100%;max-height:52cqw;aspect-ratio:500/900;flex:none}
+.phone img{display:block;width:100%;height:100%;border-radius:1.2cqw;box-shadow:0 1cqw 3cqw rgba(30,20,0,.22),0 0 0 1px rgba(0,0,0,.06)}
+.pin{position:absolute;transform:translate(-50%,-50%);width:3cqw;height:3cqw;border-radius:50%;background:var(--hi);color:#fff;font-weight:800;
+  font-size:1.6cqw;display:grid;place-items:center;box-shadow:0 0 0 .55cqw rgba(29,78,216,.28)}
+.shot{position:relative;border-radius:1cqw;overflow:hidden;box-shadow:0 1cqw 3cqw rgba(30,20,0,.18),0 0 0 1px rgba(0,0,0,.06)}
+.shot img{display:block;width:100%}
+/* 화면 본뜬 그림 */
+.mock{background:#eef0f3;border-radius:1.2cqw;padding:2cqw;position:relative;font-size:1.45cqw;line-height:1.45;color:#1a1814}
+.win{background:#fff;border-radius:.9cqw;box-shadow:0 .8cqw 2.4cqw rgba(20,20,40,.14),0 1px 2px rgba(0,0,0,.08);overflow:hidden}
+.bar{height:2.6cqw;background:#f3f3f3;border-bottom:1px solid #e3e3e3;display:flex;align-items:center;padding:0 1cqw;gap:.6cqw;font-size:1.2cqw;color:#333}
+.files div{display:flex;align-items:center;gap:1cqw;padding:.75cqw 1.3cqw;border-bottom:1px solid #f2f2f2}
+.files div:last-child{border:0}
+.files .on{background:var(--hi-bg);font-weight:800;outline:.3cqw solid var(--hi);outline-offset:-.3cqw}
+.fi{width:1.7cqw;height:1.9cqw;border-radius:.25cqw;display:inline-block;flex:none}
+.say{position:absolute;background:var(--hi);color:#fff;border-radius:.8cqw;padding:.5cqw 1cqw;font-size:1.35cqw;font-weight:800;white-space:nowrap}
+.ss{background:#1f5fa8;color:#fff;padding:1.8cqw 2cqw}
+.ss h4{margin:0 0 .8cqw;font-size:1.9cqw;font-weight:600}
+.ss p{font-size:1.25cqw;opacity:.92;margin:0 0 .9cqw}
+.ss .more{text-decoration:underline;font-weight:800;font-size:1.3cqw;outline:.3cqw solid #fde047;outline-offset:.4cqw;border-radius:.2cqw}
+.ss .btns{display:flex;justify-content:flex-end;gap:.8cqw;margin-top:1.6cqw}
+.ss .btns span{border:1px solid rgba(255,255,255,.7);padding:.4cqw 1.6cqw;font-size:1.3cqw}
+.ss .btns .run{background:#fff;color:#1f5fa8;font-weight:800;outline:.3cqw solid #fde047;outline-offset:.25cqw}
+.term{background:#0c0c0c;color:#e5e5e5;font-family:Consolas,"D2Coding",monospace;font-size:1.3cqw;line-height:1.6;padding:1.4cqw 1.6cqw}
+.term .g{color:#4ade80}.term .c{color:#67e8f9}.term .y{color:#fde047}
+.menu{background:#fff;border:1px solid #d6d6d6;border-radius:.6cqw;box-shadow:0 .6cqw 1.8cqw rgba(0,0,0,.18);padding:.5cqw;width:17cqw}
+.menu div{padding:.55cqw .9cqw;border-radius:.4cqw;color:#444}
+.menu .on{background:var(--hi-bg);color:var(--hi);font-weight:800}
+/* 표 */
+table{border-collapse:collapse;width:100%;font-size:1.65cqw}
+th,td{border-bottom:1px solid var(--line);padding:1cqw 1.2cqw;text-align:left;vertical-align:top;line-height:1.45}
+th{color:var(--sub);font-weight:700;background:var(--soft)}
+td b{font-weight:800}
+.big-link{display:inline-block;background:var(--hi);color:#fff;text-decoration:none;font-weight:800;font-size:2cqw;border-radius:1cqw;padding:1.2cqw 2.2cqw}
+.url{font-family:Consolas,monospace;font-size:1.45cqw;background:var(--soft);border-radius:.6cqw;padding:.6cqw 1cqw;color:var(--sub);word-break:break-all}
+.cover{background:linear-gradient(135deg,#fffdf8 0%,#f6efe0 100%)}
+.chip{display:inline-block;background:var(--soft);border-radius:99px;padding:.5cqw 1.4cqw;font-size:1.6cqw;margin:0 .6cqw .6cqw 0}
+.part{background:var(--ink);color:var(--paper)}
+.part .kick{color:#9db8ff}.part .sub{color:#cfc8b8}
+.flow{display:flex;align-items:center;gap:1.6cqw}
+.node{flex:1;background:var(--soft);border-radius:1.4cqw;padding:2cqw 1.4cqw;text-align:center}
+.node .ic{font-size:4.5cqw;line-height:1;margin-bottom:1cqw}
+.node b{display:block;font-size:2cqw}.node span{font-size:1.5cqw;color:var(--sub)}
+.arr{font-size:3cqw;color:var(--mute)}
+.hint{position:fixed;right:16px;bottom:14px;background:rgba(26,24,20,.85);color:#fff;font-size:13px;border-radius:8px;padding:6px 10px}
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html{scroll-snap-type:none}
+  body{background:none}
+  .slide{width:1280px;height:720px;margin:0;border-radius:0;box-shadow:none;break-after:page;page-break-after:always}
+  .hint{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- 1 표지 -->
+<section class="slide cover"><div class="in">
+  <div class="row">
+    <div class="col">
+      <p class="kick">선생님용 따라 하기 설명서</p>
+      <h1>쿨메신저 메시지를<br>할 일 목록으로</h1>
+      <p class="sub" style="font-size:2.2cqw;margin-top:1.2cqw">쿨메신저로 온 메시지를 모아 바탕화면에 할 일 창으로 띄워 줘요.</p>
+      <div style="margin-top:2cqw"><span class="chip">⏱ 설치 10분</span><span class="chip">💻 윈도우 PC</span><span class="chip">🆓 프로그램은 무료</span></div>
+      <p class="sub" style="font-size:1.6cqw;margin-top:1cqw">아래로 넘기면서 그대로 따라 하세요. (키보드 ↓ / 마우스 휠)</p>
+    </div>
+    <div class="phone" style="max-height:44cqw"><img src="img/app-new.jpg" alt="할 일 창: 새 메시지 3건과 할 일 목록"></div>
+  </div>
+  <span class="page">1</span>
+</div></section>
+
+<!-- 2 이런 프로그램 -->
+<section class="slide"><div class="in">
+  <p class="kick">이런 프로그램이에요</p>
+  <h2>메시지는 쌓이고, 할 일은 놓치지 않게</h2>
+  <div class="flow" style="flex:1">
+    <div class="node"><div class="ic">💬</div><b>쿨메신저 메시지</b><span>평소처럼 받기만 하면 돼요</span></div>
+    <div class="arr">→</div>
+    <div class="node" style="background:var(--hi-bg)"><div class="ic">📋</div><b>할 일 창</b><span>새 메시지가 저절로 모이고<br>할 일로 바꿔 체크해요</span></div>
+    <div class="arr">→</div>
+    <div class="node"><div class="ic">🤖</div><b>(선택) AI 정리</b><span>1시간마다 AI가 읽고<br>할 일·마감일을 정리해요</span></div>
+  </div>
+  <div class="good">AI 정리는 <b>안 써도 돼요.</b> 쓰지 않으면 메시지를 보고 내가 직접 "할 일로"를 눌러 담아요.</div>
+  <span class="page">2</span>
+</div></section>
+
+<!-- 3 준비물 -->
+<section class="slide"><div class="in">
+  <p class="kick">시작하기 전에</p>
+  <h2>준비물 확인</h2>
+  <div class="row" style="align-items:stretch">
+    <div class="col" style="justify-content:center">
+      <table>
+        <tr><th style="width:34%">필요한 것</th><th>확인 방법</th></tr>
+        <tr><td><b>💻 윈도우 컴퓨터</b></td><td>학교 업무용 PC면 돼요</td></tr>
+        <tr><td><b>💬 쿨메신저 PC 버전</b></td><td>이 컴퓨터에서 <b>로그인</b>해서 쓰고 있어야 해요</td></tr>
+        <tr><td><b>🌐 인터넷</b></td><td>설치할 때만 필요해요</td></tr>
+        <tr><td><b>🐍 파이썬</b></td><td>없어도 괜찮아요. 설치 중에 안내해 줘요 (8쪽)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="tip">⚠️ 학교 컴퓨터에 프로그램 설치가 막혀 있으면 정보 담당 선생님께 먼저 여쭤보세요.</div>
+  <span class="page">3</span>
+</div></section>
+
+<!-- 4 PART 설치 -->
+<section class="slide part"><div class="in" style="justify-content:center">
+  <p class="kick">PART 1</p>
+  <h1>설치하기</h1>
+  <p class="sub" style="font-size:2.2cqw;margin-top:1.4cqw">① 내려받기 → ② 압축 풀기 → ③ 설치 파일 더블클릭 → 끝!</p>
+  <span class="page">4</span>
+</div></section>
+
+<!-- 5 내려받기 -->
+<section class="slide"><div class="in">
+  <p class="kick">설치 ①</p>
+  <h2>프로그램 내려받기</h2>
+  <div class="row">
+    <div class="col" style="flex:.85">
+      <p><b>방법 1 — 아래 버튼을 누르면 바로 받아져요</b></p>
+      <p><a class="big-link" href="https://github.com/arabi817/coolmessenger-todo/archive/refs/heads/main.zip">⬇ 프로그램 받기 (ZIP)</a></p>
+      <p class="sub" style="font-size:1.6cqw;margin-top:1.4cqw"><b>방법 2</b> — 아래 주소에 들어가서<br>초록색 <span class="key" style="background:#dcfce7;color:#1f883d">&lt;&gt; Code</span> → <span class="key">Download ZIP</span></p>
+      <p class="url">github.com/arabi817/coolmessenger-todo</p>
+    </div>
+    <div class="col" style="flex:1.25">
+      <div class="shot"><img src="img/github.jpg" alt="GitHub 화면: Code 버튼을 누르면 Download ZIP 메뉴가 보임">
+        <span class="pin" style="left:62.5%;top:43.2%">1</span>
+        <span class="pin" style="left:35%;top:86.2%">2</span>
+      </div>
+    </div>
+  </div>
+  <span class="page">5</span>
+</div></section>
+
+<!-- 6 압축 풀기 -->
+<section class="slide"><div class="in">
+  <p class="kick">설치 ②</p>
+  <h2>받은 파일 압축 풀기</h2>
+  <div class="row">
+    <div class="col">
+      <ol class="steps">
+        <li><span class="no">1</span><p><b>다운로드 폴더</b>에서 <b>coolmessenger-todo-main.zip</b>을 찾아요</p></li>
+        <li><span class="no">2</span><p>마우스 <b>오른쪽 버튼</b> → <b>모두 압축 풀기</b> → <b>압축 풀기</b></p></li>
+        <li><span class="no">3</span><p>풀린 폴더를 <b>문서</b> 같은 곳에 두세요<br><span class="sub" style="font-size:1.6cqw">설치 뒤에도 이 폴더는 지우면 안 돼요</span></p></li>
+      </ol>
+    </div>
+    <div class="col">
+      <div class="mock">
+        <div class="win">
+          <div class="bar">📁 다운로드</div>
+          <div class="files">
+            <div class="on"><span class="fi" style="background:#f2c94c"></span>coolmessenger-todo-main.zip</div>
+            <div style="color:#999"><span class="fi" style="background:#ddd"></span>다른 파일.hwp</div>
+          </div>
+        </div>
+        <div class="menu" style="position:absolute;left:44%;top:46%">
+          <div>열기</div><div class="on">모두 압축 풀기...</div><div>복사</div><div>삭제</div>
+        </div>
+        <span class="say" style="left:8%;bottom:8%">오른쪽 버튼 클릭</span>
+      </div>
+    </div>
+  </div>
+  <span class="page">6</span>
+</div></section>
+
+<!-- 7 설치.bat -->
+<section class="slide"><div class="in">
+  <p class="kick">설치 ③</p>
+  <h2>설치.bat 더블클릭</h2>
+  <div class="row">
+    <div class="col">
+      <div class="mock">
+        <div class="win">
+          <div class="bar">📁 coolmessenger-todo-main</div>
+          <div class="files">
+            <div style="color:#888"><span class="fi" style="background:#ddd"></span>docs</div>
+            <div style="color:#888"><span class="fi" style="background:#ddd"></span>README.md</div>
+            <div class="on"><span class="fi" style="background:#9ca3af"></span>설치.bat</div>
+            <div style="color:#888"><span class="fi" style="background:#ddd"></span>제거.bat</div>
+            <div style="color:#888"><span class="fi" style="background:#ddd"></span>자동정리_Codex_켜기.bat</div>
+          </div>
+        </div>
+        <span class="say" style="right:6%;top:46%">더블클릭!</span>
+      </div>
+    </div>
+    <div class="col">
+      <p><b>파란 경고 창이 뜨면?</b> 놀라지 마세요</p>
+      <div style="display:flex;gap:1.2cqw;align-items:flex-start">
+        <div style="flex:1"><p style="font-size:1.6cqw;margin-bottom:.5cqw"><span class="no" style="width:2.4cqw;height:2.4cqw;font-size:1.3cqw;background:var(--hi)">1</span> <b>추가 정보</b> 누르기</p>
+          <div class="ss"><h4>Windows의 PC 보호</h4><p>인식할 수 없는 앱의 시작을 차단했습니다.</p>
+            <span class="more">추가 정보</span><div class="btns"><span>실행 안 함</span></div></div></div>
+        <div style="flex:1"><p style="font-size:1.6cqw;margin-bottom:.5cqw"><span class="no" style="width:2.4cqw;height:2.4cqw;font-size:1.3cqw;background:var(--hi)">2</span> 새로 생긴 <b>실행</b> 누르기</p>
+          <div class="ss"><h4>Windows의 PC 보호</h4><p>앱: 설치.bat<br>게시자: 알 수 없는 게시자</p>
+            <div class="btns"><span class="run">실행</span><span>실행 안 함</span></div></div></div>
+      </div>
+    </div>
+  </div>
+  <span class="page">7</span>
+</div></section>
+
+<!-- 8 파이썬 -->
+<section class="slide"><div class="in">
+  <p class="kick">설치 ③-1 · 파이썬이 없다고 나오면</p>
+  <h2>파이썬 설치하고 다시 ③번</h2>
+  <div class="row">
+    <div class="col">
+      <ol class="steps">
+        <li><span class="no">1</span><p>저절로 열리는 파이썬 홈페이지에서 <b>Download Python</b> 누르기</p></li>
+        <li><span class="no">2</span><p>받은 파일 실행 → 첫 화면 아래 <b>Add python.exe to PATH</b>에 <b>꼭 체크</b></p></li>
+        <li><span class="no">3</span><p><b>Install Now</b> → 끝나면 <b>설치.bat</b>을 다시 더블클릭</p></li>
+      </ol>
+    </div>
+    <div class="col">
+      <div class="mock">
+        <div class="win" style="padding:2cqw">
+          <p style="font-size:2cqw;font-weight:800;margin:0 0 1.4cqw">Install Python</p>
+          <div style="border:1px solid #cbd5e1;border-radius:.5cqw;padding:1cqw 1.4cqw;margin-bottom:1.6cqw;color:#1f5fa8;font-weight:700">→ Install Now</div>
+          <div style="color:#888;margin-bottom:.7cqw">☐ Use admin privileges when installing py.exe</div>
+          <div style="font-weight:800;outline:.3cqw solid var(--hi);outline-offset:.5cqw;border-radius:.3cqw;display:inline-block">☑ Add python.exe to PATH</div>
+        </div>
+        <span class="say" style="right:5%;bottom:10%">여기 꼭 체크!</span>
+      </div>
+    </div>
+  </div>
+  <span class="page">8</span>
+</div></section>
+
+<!-- 9 설치 끝 -->
+<section class="slide"><div class="in">
+  <p class="kick">설치 ④</p>
+  <h2>검은 창이 끝나면 할 일 창이 떠요</h2>
+  <div class="row">
+    <div class="col">
+      <div class="term">
+        <div class="c">=== 쿨메신저 할 일 설치 ===</div>
+        <div class="g">1/5 파이썬: 찾음</div>
+        <div>2/5 화면 부품 설치 중... (1~2분)</div>
+        <div class="g">3/5 쿨메신저 메시지 파일: 찾음</div>
+        <div class="g">4/5 컴퓨터 켤 때 자동 실행 등록</div>
+        <div class="g">5/5 바탕화면에 '쿨메신저 할 일' 아이콘 만듦</div>
+        <div class="c">설치 끝! 할 일 창이 곧 뜹니다.</div>
+      </div>
+      <div class="good">✅ 다음부터는 <b>컴퓨터를 켜면 30초 뒤 저절로</b> 떠요.<br>창을 닫았다면 바탕화면의 <b>쿨메신저 할 일</b> 아이콘을 누르세요.</div>
+      <div class="tip">"메시지 파일을 찾지 못했습니다"가 나오면 쿨메신저에 로그인한 뒤 설치.bat을 한 번 더 실행하세요.</div>
+    </div>
+    <div class="phone" style="max-height:42cqw"><img src="img/app-list.jpg" alt="설치 후 뜬 할 일 창"></div>
+  </div>
+  <span class="page">9</span>
+</div></section>
+
+<!-- 10 PART 사용 -->
+<section class="slide part"><div class="in" style="justify-content:center">
+  <p class="kick">PART 2</p>
+  <h1>사용하기</h1>
+  <p class="sub" style="font-size:2.2cqw;margin-top:1.4cqw">새 메시지 확인 → 할 일로 담기 → 끝나면 체크</p>
+  <span class="page">10</span>
+</div></section>
+
+<!-- 11 새 메시지 -->
+<section class="slide"><div class="in">
+  <div class="row">
+    <div class="phone"><img src="img/app-new.jpg" alt="새 메시지 칸">
+      <span class="pin" style="left:3.5%;top:40%">1</span>
+      <span class="pin" style="left:51%;top:40%">2</span>
+      <span class="pin" style="left:84%;top:26%">3</span>
+    </div>
+    <div class="col">
+      <p class="kick">사용 ① 새 메시지</p>
+      <h2>새로 온 메시지는 맨 위에 모여요</h2>
+      <ol class="steps">
+        <li><span class="no">1</span><p><b>메시지 보기</b> — 메시지 전체 내용 보기</p></li>
+        <li><span class="no">2</span><p><b>할 일로</b> — 내 할 일 목록에 담기</p></li>
+        <li><span class="no">3</span><p><b>✕</b> — 나랑 상관없는 메시지 숨기기</p></li>
+      </ol>
+      <p class="sub" style="font-size:1.6cqw"><span class="key" style="background:var(--warn-bg);color:var(--warn)">할 일 후보</span> 표시는 "제출·신청·확인" 같은 말이 들어 있다는 뜻이에요.</p>
+    </div>
+  </div>
+  <span class="page">11</span>
+</div></section>
+
+<!-- 12 할 일 목록 -->
+<section class="slide"><div class="in">
+  <div class="row">
+    <div class="phone"><img src="img/app-list.jpg" alt="할 일 목록">
+      <span class="pin" style="left:3%;top:26.2%">1</span>
+      <span class="pin" style="left:3%;top:55.7%">2</span>
+      <span class="pin" style="left:96.5%;top:30.2%">3</span>
+    </div>
+    <div class="col">
+      <p class="kick">사용 ② 할 일 목록</p>
+      <h2>마감일 순서로 정리돼요</h2>
+      <ol class="steps">
+        <li><span class="no">1</span><p><b>○ 동그라미</b> — 끝낸 일 체크 (한 번 더 누르면 취소)</p></li>
+        <li><span class="no">2</span><p><b>날짜</b> — 누르면 달력이 나와 마감일을 바꿔요</p></li>
+        <li><span class="no">3</span><p><b>✏️ 수정</b> — 제목·메모를 내가 보기 편하게</p></li>
+      </ol>
+      <p class="sub" style="font-size:1.6cqw">빨강 = 오늘·지남, 주황 = 3일 이내. 맨 아래 칸에 할 일을 직접 적어 추가할 수도 있어요.</p>
+    </div>
+  </div>
+  <span class="page">12</span>
+</div></section>
+
+<!-- 13 메시지 보기 · 첨부 -->
+<section class="slide"><div class="in">
+  <div class="row">
+    <div class="phone"><img src="img/app-message.jpg" alt="메시지 보기 창과 첨부 파일 열기">
+      <span class="pin" style="left:97%;top:35.7%">1</span>
+      <span class="pin" style="left:47%;top:41.9%">2</span>
+    </div>
+    <div class="col">
+      <p class="kick">사용 ③ 메시지 보기</p>
+      <h2>원래 메시지와 첨부 파일</h2>
+      <ol class="steps">
+        <li><span class="no">1</span><p><b>열기</b> — 첨부 파일을 한글·엑셀로 바로 열어요</p></li>
+        <li><span class="no">2</span><p><b>할 일로 추가</b> — 읽어 보고 바로 담기</p></li>
+      </ol>
+      <div class="tip">첨부에 <b>안 받음</b>이 붙어 있으면 쿨메신저에서 그 파일을 한 번 열어 주세요. 그다음부터 여기서 바로 열려요.</div>
+    </div>
+  </div>
+  <span class="page">13</span>
+</div></section>
+
+<!-- 14 수정 · 달력 -->
+<section class="slide"><div class="in">
+  <p class="kick">사용 ④ 수정과 달력</p>
+  <h2>내 말로 고치고, 달력으로 한눈에</h2>
+  <div class="row" style="gap:3cqw">
+    <div class="phone" style="max-height:38cqw"><img src="img/app-edit.jpg" alt="할 일 제목과 메모 고치기"></div>
+    <div class="col" style="flex:.9">
+      <p><b>✏️ 수정</b> → 제목·메모 고치고 <span class="key">저장</span></p>
+      <p class="sub" style="font-size:1.6cqw">고치다가 그만두려면 <b>취소</b> 또는 ✕. 할 일은 지워지지 않아요.<br>실수로 지웠으면 아래에 뜨는 <b>되돌리기</b>를 누르세요.</p>
+      <p style="margin-top:1.4cqw"><b>📅 날짜 버튼</b> (창 맨 위) → 달력 보기</p>
+      <p class="sub" style="font-size:1.6cqw">날짜를 누르면 그날 할 일만 보여요. 한 번 더 누르면 목록으로 돌아와요.</p>
+    </div>
+    <div class="phone" style="max-height:38cqw"><img src="img/app-calendar.jpg" alt="달력 보기"></div>
+  </div>
+  <span class="page">14</span>
+</div></section>
+
+<!-- 15 설정 -->
+<section class="slide"><div class="in">
+  <div class="row">
+    <div class="phone"><img src="img/app-settings.jpg" alt="설정 창">
+      <span class="pin" style="left:95%;top:9%">1</span>
+      <span class="pin" style="left:5%;top:25.8%">2</span>
+      <span class="pin" style="left:5%;top:52%">3</span>
+    </div>
+    <div class="col">
+      <p class="kick">사용 ⑤ 설정 — 창 오른쪽 위 ⚙</p>
+      <h2>AI 정리를 켜고 끄고, 내 업무 알려 주기</h2>
+      <ol class="steps">
+        <li><span class="no">1</span><p><b>AI 자동 정리</b> 켜짐/꺼짐 스위치</p></li>
+        <li><span class="no">2</span><p><b>정리할 AI</b> — Claude 또는 ChatGPT</p></li>
+        <li><span class="no">3</span><p><b>내 업무</b> — 교과, 맡은 업무, 담임 여부. 고친 뒤 <b>저장</b></p></li>
+      </ol>
+      <p class="sub" style="font-size:1.6cqw">AI는 '내 업무'를 보고 나와 상관있는 메시지만 할 일로 넣어요.</p>
+    </div>
+  </div>
+  <span class="page">15</span>
+</div></section>
+
+<!-- 16 PART AI -->
+<section class="slide part"><div class="in" style="justify-content:center">
+  <p class="kick">PART 3 · 선택</p>
+  <h1>AI 자동 정리 켜기</h1>
+  <p class="sub" style="font-size:2.2cqw;margin-top:1.4cqw">유료 AI 구독이 있는 분만 해당돼요. 없으면 여기까지 하셔도 충분해요.</p>
+  <span class="page">16</span>
+</div></section>
+
+<!-- 17 비교 -->
+<section class="slide"><div class="in">
+  <p class="kick">AI 고르기</p>
+  <h2>쓰고 있는 AI 하나만 고르세요</h2>
+  <table>
+    <tr><th style="width:24%"></th><th>Claude</th><th>ChatGPT</th></tr>
+    <tr><td><b>필요한 것</b></td><td>Claude 유료 구독 + <b>Claude 데스크톱 앱</b></td><td>ChatGPT 유료 구독(Plus 등)</td></tr>
+    <tr><td><b>켜는 방법</b></td><td>Claude 앱에서 "설치해줘" (19쪽)</td><td><b>자동정리_Codex_켜기.bat</b> 더블클릭 (18쪽)</td></tr>
+    <tr><td><b>정리하는 때</b></td><td colspan="2">평일 오전 8시~오후 5시, 1시간마다</td></tr>
+    <tr><td><b>켜져 있어야</b></td><td>컴퓨터 + Claude 앱</td><td>컴퓨터만</td></tr>
+  </table>
+  <div class="tip" style="margin-top:2cqw">🔒 AI 정리를 켜면 <b>새 메시지 내용이 그 AI 회사 서버로 보내져</b> 처리돼요. 학교 정보보안 지침을 꼭 확인하세요.<br>
+  ChatGPT는 설정 → 데이터 제어 → <b>"모든 사용자를 위한 모델 개선"을 끄는 것</b>을 권해요.</div>
+  <span class="page">17</span>
+</div></section>
+
+<!-- 18 ChatGPT -->
+<section class="slide"><div class="in">
+  <p class="kick">ChatGPT로 켜기</p>
+  <h2>자동정리_Codex_켜기.bat 더블클릭</h2>
+  <div class="row">
+    <div class="col">
+      <div class="tip" style="font-size:1.75cqw">🔒 <b>y를 누르면 새 쿨메신저 메시지 내용이 OpenAI(ChatGPT)로 보내져요.</b></div>
+      <ol class="steps">
+        <li><span class="no">1</span><p>"계속할까요? (y/n)" → <b>y</b> 입력 후 Enter</p></li>
+        <li><span class="no">2</span><p>Codex 프로그램을 <b>저절로 설치</b>해요. 1~2분 기다리기</p></li>
+        <li><span class="no">3</span><p>인터넷 창이 열리면 <b>ChatGPT 계정으로 로그인</b></p></li>
+        <li><span class="no">4</span><p><b>메모장</b>이 열리면 내 업무를 적고 <b>저장 → 닫기</b></p></li>
+      </ol>
+      <div class="tip">"Node.js가 없습니다"가 나오면 저절로 열리는 페이지에서 <b>LTS</b> 버전을 설치하고, 이 파일을 다시 더블클릭하세요.</div>
+    </div>
+    <div class="col">
+      <div class="term">
+        <div class="y">※ 새 메시지 내용이 OpenAI(ChatGPT) 서버로 보내져 처리됩니다.</div>
+        <div>계속할까요? (y/n): y</div>
+        <div class="g">1/5 파이썬 확인</div>
+        <div class="g">2/5 Codex 설치</div>
+        <div class="g">3/5 ChatGPT 로그인 확인</div>
+        <div class="y">4/5 메모장에 맡은 업무를 적고 저장한 뒤 닫아 주세요.</div>
+        <div class="g">5/5 평일 8~17시 매시 자동 정리 등록</div>
+        <div class="c">끝! 할 일 창 위쪽에 'ChatGPT 정리 시각'이 보이면 성공</div>
+      </div>
+      <div class="good">✅ 끝나면 ⚙ 설정의 정리할 AI가 <b>ChatGPT</b>로 바뀌어 있어요.</div>
+    </div>
+  </div>
+  <span class="page">18</span>
+</div></section>
+
+<!-- 19 Claude -->
+<section class="slide"><div class="in">
+  <p class="kick">Claude로 켜기</p>
+  <h2>Claude 앱에게 "설치해줘"라고 말하기</h2>
+  <div class="row">
+    <div class="col">
+      <ol class="steps">
+        <li><span class="no">1</span><p><b>Claude 데스크톱 앱</b>을 설치하고 로그인 (claude.ai/download)</p></li>
+        <li><span class="no">2</span><p>위쪽 <b>Code</b> 탭 → 폴더 고르기 → 압축 푼 <b>coolmessenger-todo-main</b> 폴더</p></li>
+        <li><span class="no">3</span><p>입력창에 <span class="key">자동 정리 설정해줘</span> 라고 쓰기</p></li>
+        <li><span class="no">4</span><p>Claude가 묻는 대로 <b>교과·업무·담임 여부</b>를 답하기</p></li>
+      </ol>
+    </div>
+    <div class="col">
+      <div class="mock">
+        <div class="win">
+          <div class="bar">Claude &nbsp;·&nbsp; <b>Code</b></div>
+          <div style="padding:1.6cqw;display:flex;flex-direction:column;gap:1cqw">
+            <div style="align-self:flex-end;background:#efe9dc;border-radius:1cqw;padding:.8cqw 1.2cqw">자동 정리 설정해줘</div>
+            <div style="background:#f7f7f7;border-radius:1cqw;padding:.8cqw 1.2cqw">좋아요! 몇 가지만 여쭤볼게요.<br>1. 학교급과 교과는요?<br>2. 맡은 업무는요? (예: 학적, 방과후)<br>3. 담임이신가요?</div>
+            <div style="align-self:flex-end;background:#efe9dc;border-radius:1cqw;padding:.8cqw 1.2cqw">중학교 과학, 과학실 관리, 2학년 3반 담임</div>
+          </div>
+        </div>
+      </div>
+      <div class="good">✅ 평일 1시간마다 정리하는 <b>예약 작업</b>을 Claude가 만들어 줘요.</div>
+    </div>
+  </div>
+  <span class="page">19</span>
+</div></section>
+
+<!-- 20 문제 해결 -->
+<section class="slide"><div class="in">
+  <p class="kick">문제가 생기면</p>
+  <h2>이럴 땐 이렇게</h2>
+  <table>
+    <tr><th style="width:38%">이런 일이 있으면</th><th>이렇게 해 보세요</th></tr>
+    <tr><td><b>할 일 창이 안 떠요</b></td><td>바탕화면 <b>쿨메신저 할 일</b> 아이콘 더블클릭. 그래도 안 되면 <b>설치.bat</b> 다시 실행</td></tr>
+    <tr><td><b>"메시지 서버에 연결 안 됨"</b></td><td>창을 닫고 바탕화면 아이콘으로 다시 열기</td></tr>
+    <tr><td><b>새 메시지가 안 보여요</b></td><td>쿨메신저에 로그인되어 있는지 확인. 메시지는 30초마다 확인해요</td></tr>
+    <tr><td><b>AI 정리가 안 돼요</b></td><td>⚙ 설정에서 <b>켜짐</b>인지, 마지막 정리 시각 확인. Claude는 Claude 앱이 켜져 있어야 해요</td></tr>
+    <tr><td><b>필요 없는 메시지가 할 일로 들어와요</b></td><td>⚙ 설정 → <b>내 업무</b>에 "해당 없는 일"을 적어 두세요</td></tr>
+    <tr><td><b>프로그램을 지우고 싶어요</b></td><td>폴더의 <b>제거.bat</b> 더블클릭 → 폴더 삭제</td></tr>
+  </table>
+  <span class="page">20</span>
+</div></section>
+
+<!-- 21 끝 -->
+<section class="slide cover"><div class="in" style="justify-content:center;align-items:center;text-align:center">
+  <p style="font-size:6cqw;margin:0">🎉</p>
+  <h1>설치 끝!</h1>
+  <p class="sub" style="font-size:2.2cqw;margin-top:1.2cqw">이제 쿨메신저 메시지를 놓치지 마세요.</p>
+  <p class="url" style="margin-top:2.4cqw;font-size:1.6cqw">자세한 내용 · 최신 버전: github.com/arabi817/coolmessenger-todo</p>
+  <span class="page">21</span>
+</div></section>
+
+<div class="hint">↓ 키 또는 마우스 휠로 넘기기</div>
+<script>
+// ↑↓ ←→ PageUp/Down 으로 한 장씩
+const S = [...document.querySelectorAll(".slide")];
+function cur() { const y = innerHeight / 2; return Math.max(0, S.findIndex(s => s.getBoundingClientRect().bottom > y)); }
+addEventListener("keydown", e => {
+  const d = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, " ": 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  S[Math.min(S.length - 1, Math.max(0, cur() + d))].scrollIntoView({ block: "center" });
+});
+setTimeout(() => { const h = document.querySelector(".hint"); if (h) h.remove(); }, 6000);
+</script>
+</body>
+</html>

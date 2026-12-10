@@ -88,5 +88,5 @@ $set['engine'] = 'codex'; $set['auto'] = $true
 
 Say "`n지금 한 번 정리해 봅니다... (1~3분)"
 & $py (Join-Path $App 'ai_update.py')
-Say "`n끝! 할 일 창 위쪽에 'Codex 정리 시각'이 보이면 성공입니다." Cyan
+Say "`n끝! 할 일 창 위쪽에 'ChatGPT 정리 시각'이 보이면 성공입니다." Cyan
 Say "끄려면 '자동정리_Codex_끄기.bat'을 실행하세요.`n"
