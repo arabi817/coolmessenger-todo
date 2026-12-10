@@ -180,8 +180,33 @@ def load_one(key):
         "title": (title or "").strip(),
         "text": re.sub(r"\n{3,}", "\n\n", (text or "").replace("\r\n", "\n").strip()),
         "files": re.findall(r"\|([^|]+\.[A-Za-z0-9]{2,5})\|\d+\|", fp or ""),
+        "saved": [bool(_file_path(f)) for f in re.findall(r"\|([^|]+\.[A-Za-z0-9]{2,5})\|\d+\|", fp or "")],
         "receivers": int(m.group(1)) if (m := re.match(r"\|(\d+)\|", refs or "")) else 0,
     }
+
+
+# ── 첨부 파일 열기: 쿨메신저가 저장한 '받은 파일' 폴더에 있는 것만, 문서·그림만 ──
+OPEN_EXT = {".hwp", ".hwpx", ".pdf", ".xlsx", ".xls", ".csv", ".docx", ".doc", ".pptx", ".ppt",
+            ".txt", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".zip"}
+
+
+def _files_dir():
+    try:
+        with open(os.path.join(APP_DIR, "config.json"), encoding="utf-8") as f:
+            d = json.load(f).get("files")
+        if d and os.path.isdir(d):
+            return d
+    except (OSError, ValueError):
+        pass
+    return os.path.join(os.path.expanduser("~"), "Documents", "CoolMessenger Files", "Received Files")
+
+
+def _file_path(name):
+    base = os.path.realpath(_files_dir())
+    p = os.path.realpath(os.path.join(base, name))
+    if os.path.dirname(p) != base or os.path.splitext(p)[1].lower() not in OPEN_EXT:
+        return None
+    return p if os.path.isfile(p) else None
 
 
 def _read_json(name, default):
@@ -237,6 +262,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, {"ok": False, "error": str(e)})
 
     def do_POST(self):
+        if self.path == "/api/open" and self._local_origin_ok():
+            # 메시지에 달린 첨부 이름일 때만, 받은 파일 폴더 안의 파일을 기본 프로그램으로 연다
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+                req = json.loads(self.rfile.read(min(n, 10_000)).decode("utf-8"))
+                msg = load_one(int(req["key"]))
+                name = str(req["name"])
+                p = _file_path(name) if msg and name in msg["files"] else None
+                if not p:
+                    return self._send(404, {"ok": False})
+                os.startfile(p)
+                return self._send(200, {"ok": True})
+            except (ValueError, KeyError, TypeError, OSError):
+                return self._send(400, {"ok": False})
         if self.path != "/api/state" or not self._local_origin_ok():
             return self._send(403, {"ok": False})
         n = int(self.headers.get("Content-Length", 0))
