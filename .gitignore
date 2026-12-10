@@ -5,6 +5,7 @@ window.json
 config.json
 sticky.log
 내업무.txt
+settings.json
 ai_update.log
 tasks.dry-run.json
 .ai_update.lock

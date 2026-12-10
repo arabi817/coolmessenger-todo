@@ -10,6 +10,7 @@
 - `install.ps1`/`설치.bat` — 파이썬 확인, pywebview 설치, 로그인 자동 실행(작업 스케줄러 `CoolMessengerTodo`), 바탕화면 아이콘.
 - `정리지침_템플릿.md` — 1시간마다 자동 정리하는 Claude 예약 작업의 지침 원본.
 - `ai_update.py` + `codex_on.ps1`(`자동정리_Codex_켜기.bat`) — ChatGPT(Codex) 사용자용 자동 정리. 작업 스케줄러 `CoolMessengerTodoCodex`가 평일 8~17시 매시 실행. 파이썬이 DB를 읽고 Codex(`codex exec -s read-only`, 빈 폴더, `--output-schema`)에게는 판단만 맡긴 뒤 검사해서 tasks.json에 합침. 교사 업무 설명은 `내업무.txt`. Claude 사용자는 이걸 켜지 말 것(같은 tasks.json을 두 AI가 고치게 됨).
+- `settings.json`의 `"auto": false`이면 자동 정리를 건너뛴다(할 일 창 ⚙ 설정에서 바꿈). `내업무.txt`도 ⚙ 설정에서 고치며, Claude·Codex 정리 둘 다 이 파일을 읽는다.
 - 새 메시지 칸은 `tasks.json`의 `lastKey`보다 큰 메시지만 보여 준다(AI가 읽은 건 다시 안 뜸). `state.json`의 `dismissed`(✕)는 AI가 할 일로 만들면 안 된다.
 
 ## 설치 순서
@@ -18,6 +19,7 @@
 3. 자동 정리를 원하면(Claude 유료 구독 + Claude 데스크톱 앱 필요):
    - 사용자에게 묻습니다: 학교급·교과, 맡은 업무(예: 학적, 방과후, 정보), 담임 여부·학년반, 해당 없는 업무.
    - 메시지가 Anthropic 서버로 보내져 처리된다는 점을 알리고 동의를 받습니다. 학교 정보보안 지침도 확인하라고 권합니다.
+   - 답을 `내업무.txt`에 적습니다(나중에 사용자가 할 일 창 ⚙ 설정에서 고침).
    - `정리지침_템플릿.md`의 `{{ }}`를 채웁니다: 사용자 소개, 앱 폴더 경로, DB 경로(가장 최근 `*.udb`), python.exe 경로(`py -3 -c "import sys;print(sys.executable)"`).
    - 채운 내용으로 Claude 예약 작업을 만듭니다: 이름 `coolmsg-todo-update`, 평일 8~17시 매시 정각(cron `0 8-17 * * 1-5`), 작업 폴더는 이 앱 폴더.
    - 한 번 바로 실행해서 `tasks.json`이 생기는지 확인합니다.

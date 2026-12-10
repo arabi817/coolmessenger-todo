@@ -209,6 +209,36 @@ def _file_path(name):
     return p if os.path.isfile(p) else None
 
 
+# ── 설정: settings.json {"auto": 자동 정리 켬/끔} + 내업무.txt (AI에게 알려 줄 내 업무) ──
+PROFILE_TEMPLATE = ("학교급·교과: (예: 중학교 과학)\n맡은 업무: (예: 학적 업무, 방과후)\n"
+                    "담임: (예: 2학년 3반 / 담임 아님)\n해당 없는 일: (예: 자율동아리 담당 아님)\n")
+
+
+def _get_settings():
+    s = _read_json("settings.json", {})
+    try:
+        with open(os.path.join(APP_DIR, "내업무.txt"), encoding="utf-8-sig") as f:
+            profile = f.read()
+    except OSError:
+        profile = ""
+    t = _read_json("tasks.json", {})
+    return {"ok": True, "auto": s.get("auto", True) is not False, "profile": profile or PROFILE_TEMPLATE,
+            "by": t.get("by", ""), "updated": t.get("updated", "")}
+
+
+def _set_settings(req):
+    if "auto" in req:
+        s = _read_json("settings.json", {})
+        s["auto"] = bool(req["auto"])
+        _write_json("settings.json", s)
+    if "profile" in req:
+        text = str(req["profile"]).replace("\r\n", "\n")[:4000]
+        p = os.path.join(APP_DIR, "내업무.txt")
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(p + ".tmp", p)
+
+
 def _read_json(name, default):
     p = os.path.join(APP_DIR, name)
     try:
@@ -257,6 +287,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, _read_json("tasks.json", {"tasks": []}))
             if path == "/api/state":
                 return self._send(200, _read_json("state.json", {}))
+            if path == "/api/settings":
+                return self._send(200, _get_settings())
             return self._send(404, {"ok": False})
         except Exception as e:  # DB 잠김 등
             return self._send(500, {"ok": False, "error": str(e)})
@@ -275,6 +307,13 @@ class Handler(BaseHTTPRequestHandler):
                 os.startfile(p)
                 return self._send(200, {"ok": True})
             except (ValueError, KeyError, TypeError, OSError):
+                return self._send(400, {"ok": False})
+        if self.path == "/api/settings" and self._local_origin_ok():
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+                _set_settings(json.loads(self.rfile.read(min(n, 50_000)).decode("utf-8")))
+                return self._send(200, _get_settings())
+            except (ValueError, TypeError, OSError):
                 return self._send(400, {"ok": False})
         if self.path != "/api/state" or not self._local_origin_ok():
             return self._send(403, {"ok": False})

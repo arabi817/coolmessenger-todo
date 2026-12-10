@@ -218,12 +218,31 @@
   .file-open .fs { color: var(--text); font-weight: 700; background: var(--card); }
   .file-miss .fn { flex: 1; }
   #mFiles .note { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .set-body { display: flex; flex-direction: column; gap: 10px; }
+  .set-row { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .set-row > span, .set-label { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .set-row small, .set-label small { color: var(--muted); font-size: 12px; font-weight: 400; }
+  .set-status { font-size: 12.5px; color: var(--sub); background: var(--bg); border-radius: 8px; padding: 7px 10px; }
+  .set-label { margin-top: 6px; }
+  .set-row > .sw-txt { flex: none; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .sw-txt.on { color: var(--accent); }
+  #setProfile { width: 100%; font: inherit; font-size: 13.5px; line-height: 1.55; padding: 9px 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--card); color: var(--text); resize: vertical; }
+  .set-msg { flex: 1; align-self: center; color: var(--red, #c0392b); font-size: 12.5px; }
+  .switch { appearance: none; -webkit-appearance: none; flex: none; width: 42px; height: 24px; border-radius: 12px; background: var(--line);
+    position: relative; cursor: pointer; transition: background .15s; margin: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .15s; }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(18px); }
+  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 </style>
 </head>
 <body>
 <header class="pywebview-drag-region" title="잡고 끌어서 창 이동">
   <h1><span>할 일<button id="calBtn" title="달력 보기 / 목록으로"><small id="today"></small><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></span>
-    <span class="winbtns"><button id="wTop" title="항상 위에 고정">⊤</button><button id="wMin" title="최소화">–</button><button id="wClose" title="닫기">✕</button></span></h1>
+    <span class="winbtns"><button id="wSet" title="설정 (자동 정리, 내 업무)">⚙</button><button id="wTop" title="항상 위에 고정">⊤</button><button id="wMin" title="최소화">–</button><button id="wClose" title="닫기">✕</button></span></h1>
   <div class="bar"><i id="prog"></i></div>
   <div class="tools">
     <label><input type="checkbox" id="hideDone"> 끝낸 일 숨기기</label>
@@ -242,6 +261,20 @@
   <input type="date" id="newDue" title="마감일 (선택)">
   <button>추가</button>
 </form>
+
+<div class="modal" id="setModal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="sheet-head"><h3 id="setTitle">설정</h3><button class="x" id="setClose" title="닫기">✕</button></div>
+    <div class="sheet-body set-body">
+      <label class="set-row"><span><b>AI 자동 정리</b><small>평일 오전 8시~오후 5시, 1시간마다</small></span>
+        <span class="sw-txt" id="setAutoTxt"></span><input type="checkbox" id="setAuto" class="switch"></label>
+      <div class="set-status" id="setStatus"></div>
+      <label class="set-label" for="setProfile"><b>내 업무</b><small>AI가 어떤 메시지를 내 할 일로 넣을지 판단할 때 참고해요</small></label>
+      <textarea id="setProfile" rows="7" maxlength="4000"></textarea>
+    </div>
+    <div class="sheet-foot"><span class="set-msg" id="setMsg"></span><button class="btn primary" id="setSave">저장</button><button class="btn" id="setCancel">닫기</button></div>
+  </div>
+</div>
 
 <div class="modal" id="modal">
   <div class="sheet" role="dialog" aria-modal="true">
@@ -630,7 +663,40 @@ async function openMsg(key) {
 function closeMsg() { $("modal").classList.remove("open"); }
 $("mClose").onclick = closeMsg;
 $("modal").onclick = e => { if (e.target === $("modal")) closeMsg(); };
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeMsg(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeMsg(); closeSettings(); } });
+
+// ── 설정 (자동 정리 켜기/끄기, 내 업무) ──
+async function openSettings() {
+  $("setMsg").textContent = ""; $("setStatus").textContent = "불러오는 중…";
+  $("setModal").classList.add("open");
+  try {
+    const j = await (await fetch("/api/settings")).json();
+    $("setAuto").checked = j.auto; $("setProfile").value = j.profile;
+    showSetStatus(j);
+  } catch (e) { $("setStatus").textContent = "설정을 불러오지 못했어요 (메시지 서버 꺼짐)"; }
+}
+function showSetStatus(j) {
+  $("setAutoTxt").textContent = j.auto ? "켜짐" : "꺼짐"; $("setAutoTxt").classList.toggle("on", j.auto);
+  $("setStatus").textContent = !j.auto ? "지금은 꺼져 있어요. 새 메시지는 위쪽 '새 메시지'에만 쌓여요."
+    : j.updated ? `마지막 자동 정리: ${msgTime(j.updated)} (${j.by || "AI"})` : "아직 정리한 적이 없어요";
+}
+function closeSettings() { $("setModal").classList.remove("open"); }
+async function saveSettings(body) {
+  try {
+    const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw 0;
+    const j = await r.json(); showSetStatus(j); return true;
+  } catch (e) { $("setMsg").textContent = "저장하지 못했어요"; return false; }
+}
+$("wSet").onclick = openSettings;
+$("setClose").onclick = $("setCancel").onclick = closeSettings;
+$("setModal").onclick = e => { if (e.target === $("setModal")) closeSettings(); };
+$("setAuto").onchange = async () => {
+  if (await saveSettings({ auto: $("setAuto").checked })) toast($("setAuto").checked ? "자동 정리를 켰어요" : "자동 정리를 껐어요");
+};
+$("setSave").onclick = async () => {
+  if (await saveSettings({ auto: $("setAuto").checked, profile: $("setProfile").value })) { closeSettings(); toast("설정을 저장했어요"); }
+};
 
 $("calBtn").onclick = () => setView(view === "cal" ? "list" : "cal");
 $("hideDone").onchange =() => { state.hideDone = $("hideDone").checked; saveState(); render(); };
