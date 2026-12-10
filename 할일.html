@@ -199,6 +199,8 @@
   .date-btn { border: 0; background: none; padding: 0; margin: 0; cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 4px; }
   .date-btn:hover .tag { outline: 1px solid var(--sub); }
   .date-btn .mine { font-size: 11px; color: var(--muted); }
+  .ed-title { width: 100%; font: inherit; font-weight: 700; font-size: 15px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+  .ed-detail { width: 100%; font: inherit; font-size: 13px; padding: 7px 9px; margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); resize: vertical; }
 </style>
 </head>
 <body>
@@ -237,8 +239,8 @@
 <script>
 const WD = "일월화수목금토";
 const LS = "coolmsg-todo-v1";
-let TASKS = [], HANDLED = new Set(), MSGS = [], tasksUpdated = "", LASTKEY = 0, tasksBy = "AI";
-let state = { done: {}, custom: [], hideDone: false, dismissed: {}, dueSet: {} };
+let TASKS = [], HANDLED = new Set(), MSGS = [], tasksUpdated = "", LASTKEY = 0, tasksBy = "AI", TITLES = {};
+let state = { done: {}, custom: [], hideDone: false, dismissed: {}, dueSet: {}, edits: {} };
 let online = false;
 
 const $ = id => document.getElementById(id);
@@ -275,11 +277,11 @@ async function loadState() {
   try { server = await (await fetch("/api/state")).json(); } catch (e) {}
   try { local = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
   const hasServer = server && Object.keys(server).length;
-  state = Object.assign({ done: {}, custom: [], hideDone: false, dismissed: {}, dueSet: {} }, hasServer ? server : (local || {}));
+  state = Object.assign({ done: {}, custom: [], hideDone: false, dismissed: {}, dueSet: {}, edits: {} }, hasServer ? server : (local || {}));
   // 서버 저장이 한 번 실패했던 숨김·체크도 잃지 않게 브라우저 백업과 합침
   let merged = false;
   if (hasServer && local) {
-    for (const k of ["dismissed", "done", "dueSet"]) for (const [id, v] of Object.entries(local[k] || {}))
+    for (const k of ["dismissed", "done", "dueSet", "edits"]) for (const [id, v] of Object.entries(local[k] || {}))
       if (!(id in state[k])) { state[k][id] = v; merged = true; }
     for (const t of local.custom || []) if (!state.custom.some(c => c.id === t.id)) { state.custom.push(t); merged = true; }
   }
@@ -290,7 +292,7 @@ async function loadTasks() {
   try {
     const j = await (await fetch("/api/tasks")).json();
     TASKS = j.tasks || []; HANDLED = new Set(j.handled || []); tasksUpdated = j.updated || "";
-    LASTKEY = +j.lastKey || 0; tasksBy = j.by || "AI";
+    LASTKEY = +j.lastKey || 0; tasksBy = j.by || "AI"; TITLES = j.titles || {};
   } catch (e) {}
 }
 async function loadMsgs() {
@@ -357,9 +359,34 @@ function addFromMsg(m) {
 
 // ── 할 일 목록 ──
 // 직접 정한 날짜(state.dueSet[id])가 AI가 정한 날짜보다 우선. "" = 날짜 지움
+// 적용 순서: 원래 내용 → (메시지로 추가한 항목) AI가 다듬은 제목 → 내가 직접 고친 내용·날짜
 function allTasks() {
-  return TASKS.concat(state.custom).map(t =>
-    t.id in state.dueSet ? Object.assign({}, t, { due: state.dueSet[t.id], dueMine: true }) : t);
+  return TASKS.concat(state.custom).map(t => {
+    const x = Object.assign({}, t);
+    const ai = t.custom && TITLES[t.id];
+    if (ai) { x.title = ai.title || x.title; x.detail = x.detail || ai.detail || ""; if (!x.due && ai.due) x.due = ai.due; x.aiTitled = true; }
+    const ed = state.edits[t.id];
+    if (ed) { x.title = ed.title; x.detail = ed.detail; x.edited = true; }
+    if (t.id in state.dueSet) { x.due = state.dueSet[t.id]; x.dueMine = true; }
+    return x;
+  });
+}
+function editItem(t, el) {
+  const body = el.querySelector(".body");
+  body.innerHTML = `<input class="ed-title" maxlength="120">
+    <textarea class="ed-detail" rows="3" placeholder="메모 (선택)"></textarea>
+    <div class="meta"><button class="btn primary" data-a="save">저장</button><button class="btn" data-a="cancel">취소</button>
+    ${state.edits[t.id] ? '<button class="btn" data-a="reset">원래대로</button>' : ""}</div>`;
+  const ti = body.querySelector(".ed-title"), de = body.querySelector(".ed-detail");
+  ti.value = t.title; de.value = t.detail || ""; ti.focus(); ti.select();
+  body.onclick = e => {
+    e.stopPropagation();
+    const a = e.target.dataset.a;
+    if (a === "save" && ti.value.trim()) { state.edits[t.id] = { title: ti.value.trim(), detail: de.value.trim() }; saveState(); render(); }
+    if (a === "cancel") render();
+    if (a === "reset") { delete state.edits[t.id]; saveState(); render(); }
+  };
+  ti.onkeydown = e => { if (e.key === "Enter") body.querySelector("[data-a=save]").click(); if (e.key === "Escape") render(); };
 }
 function pickDate(t, anchor) {
   const inp = document.createElement("input");
@@ -421,6 +448,9 @@ function makeItem(t) {
       if (t.from) tags.push(`<span class="tag">${esc(t.from)}</span>`);
       if (t.link) tags.push(`<a class="btn" href="${esc(t.link)}" target="_blank" rel="noopener">링크 열기</a>`);
       if (t.msg) tags.push(`<button class="btn" data-a="view">메시지 보기</button>`);
+      if (!done) tags.push(`<button class="btn" data-a="edit" title="제목·메모 고치기">✏️ 수정</button>`);
+      if (t.edited) tags.push(`<span class="tag">직접 고침</span>`);
+      else if (t.aiTitled) tags.push(`<span class="tag" title="AI가 메시지를 읽고 제목을 다듬었어요">AI 정리</span>`);
       el.innerHTML = `<input type="checkbox" ${done ? "checked" : ""}>
         <div class="body"><div class="title">${esc(t.title)}</div>
         ${t.detail ? `<div class="detail">${esc(t.detail)}</div>` : ""}
@@ -433,6 +463,7 @@ function makeItem(t) {
       el.onclick = e => {
         const a = e.target.dataset.a;
         if (a === "view") openMsg(t.msg);
+        if (a === "edit") return editItem(t, el);
         const db = e.target.closest("[data-a=date]");
         if (db) pickDate(t, db);
         if (a === "del") { state.custom = state.custom.filter(c => c.id !== t.id); delete state.done[t.id]; saveState(); render(); }

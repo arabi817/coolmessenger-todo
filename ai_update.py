@@ -36,7 +36,7 @@ TIMEOUT = 600       # Codex 최대 대기(초)
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["add", "update", "handled"],
+    "required": ["add", "update", "handled", "retitle"],
     "properties": {
         "add": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
@@ -57,6 +57,14 @@ SCHEMA = {
                 "due": {"type": "string"},
                 "detail": {"type": "string"}}}},
         "handled": {"type": "array", "items": {"type": "integer"}},
+        "retitle": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["id", "title", "due", "detail"],
+            "properties": {
+                "id": {"type": "string"},
+                "title": {"type": "string"},
+                "due": {"type": "string"},
+                "detail": {"type": "string"}}}},
     },
 }
 
@@ -146,7 +154,24 @@ def new_messages(last_key):
     return msgs, max_key, sent
 
 
-def build_prompt(profile, msgs, tasks, state, sent):
+def retitle_candidates(data, state, limit=15):
+    titles = data.get("titles", {})
+    out = []
+    for t in state.get("custom", []):
+        if not t.get("msg") or t["id"] in titles or t["id"] in state.get("edits", {}) or t["id"] in state.get("done", {}):
+            continue
+        m = server.load_one(t["msg"])
+        if not m:
+            continue
+        own = server.QUOTE_SPLIT.split(m["text"], maxsplit=1)[0].strip()
+        out.append({"id": t["id"], "now_title": t.get("title", ""), "date": m["date"][:16],
+                    "from": m["sender"], "text": own[:1200]})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def build_prompt(profile, msgs, tasks, state, sent, cands=()):
     today = date.today()
     open_tasks = [{"id": t["id"], "title": t.get("title", ""), "due": t.get("due", ""), "from": t.get("from", "")}
                   for t in tasks if t["id"] not in state.get("done", {})]
@@ -181,6 +206,16 @@ def build_prompt(profile, msgs, tasks, state, sent):
 ## 새 메시지 (key가 메시지 번호)
 <메시지>
 {json.dumps(msgs, ensure_ascii=False, indent=0)}
+</메시지>
+
+## 제목 다듬기 (retitle)
+교사가 아래 메시지를 직접 '할 일'로 추가했는데, 제목이 메시지 첫 줄 그대로라 알아보기 어렵다.
+항목마다 id를 그대로 두고 다음을 채워라:
+- title: 교사가 할 일을 한눈에 알 수 있는 짧은 문장(30자 안팎). 일정이 바뀐 안내면 바뀐 내용을 담는다(예: "교무기획부 회의 12/11(금) 8:30으로 연기").
+- due: 할 일·일정 날짜 YYYY-MM-DD(없으면 ""). detail: 핵심 조건·장소·서식(100자 이내, 없으면 "").
+항목이 없으면 retitle은 빈 배열.
+<메시지>
+{json.dumps(list(cands), ensure_ascii=False, indent=0)}
 </메시지>
 """
 
@@ -279,6 +314,19 @@ def merge(data, answer, msgs, state, max_read):
     return added, updated
 
 
+def merge_titles(data, answer, cands):
+    ids = {c["id"] for c in cands}
+    titles = data.setdefault("titles", {})
+    n = 0
+    for r in answer.get("retitle", []):
+        if r.get("id") in ids and str(r.get("title", "")).strip():
+            titles[r["id"]] = {"title": str(r["title"]).strip()[:80], "due": clean_due(r.get("due")),
+                               "detail": str(r.get("detail", "")).strip()[:300]}
+            n += 1
+    # 지워진 직접 추가 항목의 제목은 정리
+    return n
+
+
 def main():
     dry = "--dry-run" in sys.argv
     if os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < TIMEOUT + 60:
@@ -297,22 +345,35 @@ def main():
                 profile = f.read()
         except OSError:
             profile = ""
+        live = {t["id"] for t in state.get("custom", [])}
+        if data.get("titles"):
+            data["titles"] = {k: v for k, v in data["titles"].items() if k in live}
         if "--from" in sys.argv:  # 시험용: 이 번호 다음 메시지부터 다시 판단
             data["lastKey"] = int(sys.argv[sys.argv.index("--from") + 1])
         msgs, max_key, sent = new_messages(data.get("lastKey") or 0)
+        cands = retitle_candidates(data, state)
         now = datetime.now().isoformat(timespec="minutes")
+        if not msgs and cands:
+            answer = run_codex(codex, build_prompt(profile, [], data.get("tasks", []), state, sent, cands))
+            n = merge_titles(data, answer, cands)
+            data.update(updated=now, by="Codex")
+            write_json("tasks.dry-run.json" if dry else "tasks.json", data)
+            log(f"새 메시지 없음, 직접 추가한 할 일 제목 {n}건 다듬음")
+            return 0
         if not msgs:
             data.update(updated=now, by="Codex", lastKey=max(data.get("lastKey") or 0, max_key if not data.get("lastKey") else 0))
             write_json("tasks.dry-run.json" if dry else "tasks.json", data)
             log("새 메시지 없음")
             return 0
         batch = msgs[:BATCH]
-        answer = run_codex(codex, build_prompt(profile, batch, data.get("tasks", []), state, sent))
+        answer = run_codex(codex, build_prompt(profile, batch, data.get("tasks", []), state, sent, cands))
         added, updated = merge(data, answer, batch, state, batch[-1]["key"])
+        retitled = merge_titles(data, answer, cands)
         data.update(updated=now, by="Codex", note="Codex가 1시간마다 정리")
         write_json("tasks.dry-run.json" if dry else "tasks.json", data)
         rest = len(msgs) - len(batch)
-        log(f"새 메시지 {len(batch)}건 → 할 일 {added}건 추가, {updated}건 수정" + (f" (남은 {rest}건은 다음에)" if rest else ""))
+        log(f"새 메시지 {len(batch)}건 → 할 일 {added}건 추가, {updated}건 수정" + (f", 제목 {retitled}건 다듬음" if retitled else "")
+            + (f" (남은 {rest}건은 다음에)" if rest else ""))
         return 0
     except Exception as e:  # noqa: BLE001
         log(f"오류: {e}")
