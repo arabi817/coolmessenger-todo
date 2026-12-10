@@ -1,6 +1,7 @@
 ﻿# 쿨메신저 할 일 — Codex(ChatGPT) 자동 정리 켜기 (자동정리_Codex_켜기.bat이 실행함)
 # 하는 일: Node.js·Codex 확인(없으면 Codex 설치) → ChatGPT 로그인 → 내 업무 적기 → 평일 8~17시 매시 정리 등록
-$ErrorActionPreference = 'Stop'
+# 주의: 'Stop'으로 두면 Codex·npm이 안내 문구를 오류 출력으로 내보낼 때 스크립트가 멈춤 → 종료 코드로 판단
+$ErrorActionPreference = 'Continue'
 $App = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Say($m, $c = 'White') { Write-Host $m -ForegroundColor $c }
 Say "`n=== Codex(ChatGPT)로 1시간마다 자동 정리 켜기 ===`n" Cyan
@@ -45,12 +46,11 @@ if (-not $codex) {
 Say "2/5 Codex: $codex" Green
 
 # 3. ChatGPT 로그인
-& $codex login status *> $null
-if ($LASTEXITCODE -ne 0) {
+function Test-Login { & $codex login status 2>&1 | Out-Null; return ($LASTEXITCODE -eq 0) }
+if (-not (Test-Login)) {
     Say "3/5 ChatGPT 계정으로 로그인합니다. 브라우저가 열리면 로그인해 주세요." Yellow
     & $codex login
-    & $codex login status *> $null
-    if ($LASTEXITCODE -ne 0) { Say "로그인이 끝나지 않았습니다. 다시 실행해 주세요." Red; exit 1 }
+    if (-not (Test-Login)) { Say "로그인이 끝나지 않았습니다. 다시 실행해 주세요." Red; exit 1 }
 }
 Say "3/5 ChatGPT 로그인 확인" Green
 
@@ -76,7 +76,8 @@ $t = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Th
 $t.Repetition = (New-ScheduledTaskTrigger -Once -At 8:00 -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Hours 9 -Minutes 1)).Repetition
 $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -MultipleInstances IgnoreNew
 $p = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName 'CoolMessengerTodoCodex' -Action $a -Trigger $t -Settings $s -Principal $p -Description '쿨메신저 할 일 — Codex로 1시간마다 정리' -Force | Out-Null
+try { Register-ScheduledTask -TaskName 'CoolMessengerTodoCodex' -Action $a -Trigger $t -Settings $s -Principal $p -Description '쿨메신저 할 일 — Codex로 1시간마다 정리' -Force -ErrorAction Stop | Out-Null }
+catch { Say "자동 정리 등록에 실패했습니다: $_" Red; exit 1 }
 Say "5/5 평일 8~17시 매시 자동 정리 등록" Green
 
 Say "`n지금 한 번 정리해 봅니다... (1~3분)"
