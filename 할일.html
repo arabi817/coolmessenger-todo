@@ -207,6 +207,8 @@
   #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   #toast button { border: 0; background: var(--bg); color: var(--text); border-radius: 8px; padding: 5px 12px; font: inherit; font-weight: 700; cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+  .meta .mark { font-size: 12px; color: var(--sub); white-space: nowrap; align-self: center; }
+  .meta .mark::before { content: "· "; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -457,8 +459,9 @@ function makeItem(t) {
       if (t.link) tags.push(`<a class="btn" href="${esc(t.link)}" target="_blank" rel="noopener">링크 열기</a>`);
       if (t.msg) tags.push(`<button class="btn" data-a="view">메시지 보기</button>`);
       if (!done) tags.push(`<button class="btn" data-a="edit" title="제목·메모 고치기">✏️ 수정</button>`);
-      if (t.edited) tags.push(`<span class="tag">직접 고침</span>`);
-      else if (t.aiTitled) tags.push(`<span class="tag" title="AI가 메시지를 읽고 제목을 다듬었어요">AI 정리</span>`);
+      if (t.edited) tags.push('<span class="mark" title="내가 직접 고친 제목">직접 고침</span>');
+      else if (t.aiTitled) tags.push('<span class="mark" title="AI가 메시지를 읽고 제목을 다듬었어요">AI 정리</span>');
+
       el.innerHTML = `<input type="checkbox" ${done ? "checked" : ""}>
         <div class="body"><div class="title">${esc(t.title)}</div>
         ${t.detail ? `<div class="detail">${esc(t.detail)}</div>` : ""}
