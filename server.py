@@ -82,6 +82,35 @@ def _copy_db():
     return os.path.join(COPY_DIR, DB_NAME)
 
 
+# 임시 폴더의 메시지 파일 복사본: 할 일 창(coolmsg-todo)과 Claude 정리(coolmsg-todo-claude)가 만듦
+COPY_DIRS = [COPY_DIR, os.path.join(tempfile.gettempdir(), "coolmsg-todo-claude")]
+
+
+def _copy_info():
+    size, newest = 0, 0.0
+    for d in COPY_DIRS:
+        for f in (os.listdir(d) if os.path.isdir(d) else []):
+            p = os.path.join(d, f)
+            if os.path.isfile(p):
+                size += os.path.getsize(p)
+                newest = max(newest, os.path.getmtime(p))
+    return {"bytes": size, "at": datetime.fromtimestamp(newest).isoformat(timespec="minutes") if newest else ""}
+
+
+def clear_copies():
+    """복사본을 지운다. 할 일 창이 켜져 있으면 다음 메시지 확인(30초) 때 다시 만들어진다."""
+    with _lock:
+        failed = 0
+        for d in COPY_DIRS:
+            for f in (os.listdir(d) if os.path.isdir(d) else []):
+                try:
+                    os.remove(os.path.join(d, f))
+                except OSError:
+                    failed += 1  # 정리 중이라 잠겨 있는 파일
+        _cache.update(sig=None)
+    return failed
+
+
 def _parse_msg_date(s):
     m = re.match(r"(\d{4})/(\d{2})/(\d{2}) (\d{2}):(\d{2})", s or "")
     return datetime(*map(int, m.groups())) if m else None
@@ -162,6 +191,8 @@ def load_one(key):
     """메시지 한 건의 원문 전체 (인용된 이전 대화 포함)."""
     load_messages()  # 복사본 최신화
     with _lock:
+        if not os.path.exists(os.path.join(COPY_DIR, DB_NAME)):
+            _copy_db()
         con = sqlite3.connect(os.path.join(COPY_DIR, DB_NAME))
         try:
             r = con.execute(
@@ -260,7 +291,7 @@ def _get_settings():
     t = _read_json("tasks.json", {})
     codex_found, codex_task = _codex_status()
     return {"ok": True, "auto": s.get("auto", True) is not False, "profile": profile or PROFILE_TEMPLATE,
-            "by": t.get("by", ""), "updated": t.get("updated", ""), "engine": _engine(s),
+            "by": t.get("by", ""), "updated": t.get("updated", ""), "engine": _engine(s), "copy": _copy_info(),
             "ready": {"claude": _claude_ready(), "codex": codex_found and codex_task}}
 
 
@@ -352,6 +383,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
             except (ValueError, KeyError, TypeError, OSError):
                 return self._send(400, {"ok": False})
+        if self.path == "/api/clear-copy" and self._local_origin_ok():
+            failed = clear_copies()
+            return self._send(200, {"ok": failed == 0, "failed": failed, "copy": _copy_info()})
         if self.path == "/api/codex-setup" and self._local_origin_ok():
             # ⚙ 설정에서 'ChatGPT'를 눌렀는데 아직 연결 전이면, 이 폴더의 Codex 켜기 파일을 새 창으로 연다
             bat = os.path.join(APP_DIR, "자동정리_Codex_켜기.bat")

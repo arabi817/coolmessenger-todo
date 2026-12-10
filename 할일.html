@@ -202,7 +202,7 @@
   .ed-detail { width: 100%; font: inherit; font-size: 13px; padding: 7px 9px; margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); resize: vertical; }
   #toast { position: fixed; left: 50%; bottom: 76px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
     background: var(--text); color: var(--bg); border-radius: 12px; padding: 9px 10px 9px 16px; display: flex; gap: 12px; align-items: center;
-    font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.18); transition: opacity .2s, transform .2s; z-index: 50; white-space: nowrap; }
+    font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.18); transition: opacity .2s, transform .2s; z-index: 50; max-width: calc(100vw - 32px); }
   #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   #toast button { border: 0; background: var(--bg); color: var(--text); border-radius: 8px; padding: 5px 12px; font: inherit; font-weight: 700; cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
@@ -230,6 +230,8 @@
   .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .nw { white-space: nowrap; }
   .set-hint .btn { margin-top: 6px; }
+  .copy-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--sub); margin-top: -4px; }
+  .copy-row span { flex: 1; }
   .set-sub { font-size: 12.5px; font-weight: 700; color: var(--sub); margin-bottom: -4px; }
   .set-status { white-space: pre-line; }
   .set-hint { font-size: 12px; color: var(--muted); margin-top: -4px; }
@@ -286,6 +288,8 @@
       <div class="set-status" id="setStatus"></div>
       <label class="set-label" for="setProfile"><b>내 업무</b><small>AI가 어떤 메시지를 내 할 일로 넣을지 판단할 때 참고해요</small></label>
       <textarea id="setProfile" rows="7" maxlength="4000"></textarea>
+      <div class="set-label"><b>메시지 파일 복사본</b><small>할 일 창은 쿨메신저 메시지 파일을 임시 폴더에 복사해서 읽어요 (원본은 건드리지 않음)</small></div>
+      <div class="copy-row"><span id="copyInfo">-</span><button class="btn" id="copyClear">복사본 지우기</button></div>
     </div>
     <div class="sheet-foot"><span class="set-msg" id="setMsg"></span><button class="btn primary" id="setSave">저장</button><button class="btn" id="setCancel">닫기</button></div>
   </div>
@@ -723,7 +727,12 @@ function showEngine(j) {
     : j.engine === "claude" ? "컴퓨터와 Claude 데스크톱 앱이 켜져 있을 때 정리해요."
     : "컴퓨터가 켜져 있으면 정리해요. 내 ChatGPT 계정으로 로그인한 Codex 프로그램을 써요.";
 }
+function showCopy(c) {
+  if (!c) return;
+  $("copyInfo").textContent = c.bytes ? `${(c.bytes / 1048576).toFixed(1)}MB · ${msgTime(c.at)} 만듦` : "지금은 없어요";
+}
 function showSetStatus(j) {
+  showCopy(j.copy);
   SET = j; showEngine(j);
   $("setAutoTxt").textContent = j.auto ? "켜짐" : "꺼짐"; $("setAutoTxt").classList.toggle("on", j.auto);
   $("setStatus").textContent = !j.auto ? "지금은 꺼져 있어요. 새 메시지는 위쪽 '새 메시지'에만 쌓여요."
@@ -739,6 +748,13 @@ async function saveSettings(body) {
   } catch (e) { $("setMsg").textContent = "저장하지 못했어요"; return false; }
 }
 $("wSet").onclick = openSettings;
+$("copyClear").onclick = async () => {
+  try {
+    const j = await (await fetch("/api/clear-copy", { method: "POST" })).json();
+    showCopy(j.copy);
+    toast(j.ok ? "복사본을 지웠어요 (다음 메시지 확인 때 다시 생겨요)" : "일부는 사용 중이에요. 잠시 뒤 다시 눌러 주세요");
+  } catch (e) { toast("지우지 못했어요"); }
+};
 document.querySelectorAll(".seg button").forEach(b => b.onclick = async () => {
   const e = b.dataset.e;
   if (!SET || SET.engine === e) return;
