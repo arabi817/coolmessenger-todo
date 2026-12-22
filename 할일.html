@@ -248,6 +248,10 @@
   .switch:checked::after { transform: translateX(18px); }
   .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+  .ed-due { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 6px 0; font-size: 13px; color: var(--sub); }
+  .ed-due label { display: flex; align-items: center; gap: 8px; }
+  .ed-date { font: inherit; color: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; }
+  .ed-due [hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -440,22 +444,37 @@ function allTasks() {
     return x;
   });
 }
+// 날짜 저장. 원래 날짜(메시지·AI가 정한 것)와 같으면 직접 정한 기록을 지움
+function setDue(id, v) {
+  const o = TASKS.concat(state.custom).find(x => x.id === id) || {};
+  const orig = o.due || (o.custom && TITLES[id] && TITLES[id].due) || "";
+  if (v === orig) delete state.dueSet[id]; else state.dueSet[id] = v;
+}
 function editItem(t, el) {
   const body = el.querySelector(".body");
   body.innerHTML = `<input class="ed-title" maxlength="120">
     <textarea class="ed-detail" rows="3" placeholder="메모 (선택)"></textarea>
+    <div class="ed-due"><label>날짜 <input type="date" class="ed-date"></label><button class="btn" data-a="nodate">날짜 지우기</button></div>
     <div class="meta"><button class="btn primary" data-a="save">저장</button><button class="btn" data-a="cancel">취소</button>
-    ${state.edits[t.id] ? '<button class="btn" data-a="reset">원래대로</button>' : ""}</div>`;
-  const ti = body.querySelector(".ed-title"), de = body.querySelector(".ed-detail");
+    ${state.edits[t.id] || t.dueMine ? '<button class="btn" data-a="reset">원래대로</button>' : ""}</div>`;
+  const ti = body.querySelector(".ed-title"), de = body.querySelector(".ed-detail"), da = body.querySelector(".ed-date");
+  const nd = body.querySelector("[data-a=nodate]"), showNd = () => { nd.hidden = !da.value; };
+  da.value = t.due || ""; da.oninput = showNd; showNd();
   const x = el.querySelector(".x");  // 수정하는 동안 ✕는 '삭제'가 아니라 '수정 취소'
   if (x) { x.dataset.a = "cancel-edit"; x.title = "수정 취소"; }
   ti.value = t.title; de.value = t.detail || ""; ti.focus(); ti.select();
   body.onclick = e => {
     e.stopPropagation();
     const a = e.target.dataset.a;
-    if (a === "save" && ti.value.trim()) { state.edits[t.id] = { title: ti.value.trim(), detail: de.value.trim() }; saveState(); render(); }
+    if (a === "nodate") { da.value = ""; showNd(); }
+    if (a === "save" && ti.value.trim()) {
+      const title = ti.value.trim(), detail = de.value.trim();
+      if (title !== t.title || detail !== (t.detail || "")) state.edits[t.id] = { title, detail };
+      if (da.value !== (t.due || "")) setDue(t.id, da.value);
+      saveState(); render();
+    }
     if (a === "cancel") render();
-    if (a === "reset") { delete state.edits[t.id]; saveState(); render(); }
+    if (a === "reset") { delete state.edits[t.id]; delete state.dueSet[t.id]; saveState(); render(); }
   };
   ti.onkeydown = e => { if (e.key === "Enter") body.querySelector("[data-a=save]").click(); if (e.key === "Escape") render(); };
 }
@@ -468,8 +487,7 @@ function pickDate(t, anchor) {
   let gone = false;
   const done = () => { if (!gone) { gone = true; inp.remove(); } };
   inp.onchange = () => {
-    const orig = (TASKS.concat(state.custom).find(x => x.id === t.id) || {}).due || "";
-    if (inp.value === orig) delete state.dueSet[t.id]; else state.dueSet[t.id] = inp.value;
+    setDue(t.id, inp.value);
     saveState(); done(); render();
   };
   inp.onblur = () => setTimeout(done, 300);
@@ -831,8 +849,9 @@ if (window.pywebview) initNative();
 (async () => {
   await loadState(); $("hideDone").checked = state.hideDone;
   await loadTasks(); await loadMsgs(); render();
-  setInterval(async () => { await loadMsgs(); render(); }, 30000);   // 새 메시지 30초마다
-  setInterval(async () => { await loadTasks(); render(); }, 120000); // Claude 정리 결과 2분마다
+  const refresh = () => { if (!document.querySelector(".ed-title")) render(); };  // 수정 중에는 새로 그리지 않음(입력 내용 보호)
+  setInterval(async () => { await loadMsgs(); refresh(); }, 30000);   // 새 메시지 30초마다
+  setInterval(async () => { await loadTasks(); refresh(); }, 120000); // Claude 정리 결과 2분마다
 })();
 </script>
 </body>
