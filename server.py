@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -240,6 +241,12 @@ def _file_path(name):
     return p if os.path.isfile(p) else None
 
 
+def open_file(p):
+    """탐색기에서 더블클릭한 것처럼 연다. 이 서버가 직접 실행하면 한PDF가 창 없이 멈추는 일이 있었음."""
+    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe")
+    subprocess.Popen(f'"{exe}" "{p}"')  # 파일 이름에 쉼표가 있어도 되게 항상 따옴표로 감쌈
+
+
 # ── 설정: settings.json {"auto": 자동 정리 켬/끔} + 내업무.txt (AI에게 알려 줄 내 업무) ──
 PROFILE_TEMPLATE = ("학교급·교과: (예: 중학교 과학)\n맡은 업무: (예: 학적 업무, 방과후)\n"
                     "담임: (예: 2학년 3반 / 담임 아님)\n해당 없는 일: (예: 자율동아리 담당 아님)\n")
@@ -379,7 +386,7 @@ class Handler(BaseHTTPRequestHandler):
                 p = _file_path(name) if msg and name in msg["files"] else None
                 if not p:
                     return self._send(404, {"ok": False})
-                os.startfile(p)
+                open_file(p)
                 return self._send(200, {"ok": True})
             except (ValueError, KeyError, TypeError, OSError):
                 return self._send(400, {"ok": False})
